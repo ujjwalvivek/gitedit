@@ -1,0 +1,22 @@
+## .NET build output
+bin/
+obj/
+
+## IDE state
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## Avalonia generated files
+*.g.cs
+*.g.i.cs
+
+## Local tooling and logs
+.codex/
+.dotnet-cli-home/
+artifacts/
+*.log
+.nuget/

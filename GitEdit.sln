@@ -1,0 +1,28 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GitEdit.Core", "src\GitEdit.Core\GitEdit.Core.csproj", "{7B0F4F3B-0C4D-4A7D-9B1A-1E40E8F2A1D0}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GitEdit.App", "src\GitEdit.App\GitEdit.App.csproj", "{DBA69D8D-1A1E-4D2A-A39A-6D2E55F9C7D1}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{7B0F4F3B-0C4D-4A7D-9B1A-1E40E8F2A1D0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7B0F4F3B-0C4D-4A7D-9B1A-1E40E8F2A1D0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7B0F4F3B-0C4D-4A7D-9B1A-1E40E8F2A1D0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7B0F4F3B-0C4D-4A7D-9B1A-1E40E8F2A1D0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DBA69D8D-1A1E-4D2A-A39A-6D2E55F9C7D1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DBA69D8D-1A1E-4D2A-A39A-6D2E55F9C7D1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DBA69D8D-1A1E-4D2A-A39A-6D2E55F9C7D1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DBA69D8D-1A1E-4D2A-A39A-6D2E55F9C7D1}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
+

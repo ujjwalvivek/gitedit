@@ -1,0 +1,66 @@
+<Window
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="GitEdit.MainWindow"
+    Title="GitEdit"
+    Width="1040"
+    Height="680"
+    MinWidth="760"
+    MinHeight="480">
+  <Grid RowDefinitions="Auto,*" Background="#101318">
+    <Border Grid.Row="0" Padding="28,22" Background="#171C24">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="4">
+          <TextBlock Text="GitEdit" FontSize="28" FontWeight="SemiBold" Foreground="#F3F4F6" />
+          <TextBlock Text="Local Git history editing, made explicit." Foreground="#AAB4C3" />
+        </StackPanel>
+        <Button
+            x:Name="OpenRepositoryButton"
+            Grid.Column="1"
+            Padding="18,10"
+            Content="Open repository"
+            Click="OpenRepository_OnClick" />
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="1" Margin="28" RowDefinitions="Auto,*" ColumnDefinitions="2*,3*">
+      <Border Grid.Row="0" Grid.ColumnSpan="2" Padding="18" Margin="0,0,0,20" Background="#1C2430" CornerRadius="10">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+          <TextBlock Grid.Row="0" Grid.Column="0" Text="Repository" Foreground="#8D9AAF" Margin="0,0,18,8" />
+          <TextBlock x:Name="RepositoryPathText" Grid.Row="0" Grid.Column="1" Text="No repository opened" Foreground="#F3F4F6" TextTrimming="CharacterEllipsis" />
+          <TextBlock Grid.Row="1" Grid.Column="0" Text="Branch / HEAD" Foreground="#8D9AAF" Margin="0,0,18,8" />
+          <TextBlock x:Name="BranchText" Grid.Row="1" Grid.Column="1" Text="—" Foreground="#D8DEE9" />
+          <TextBlock Grid.Row="2" Grid.Column="0" Text="Working tree" Foreground="#8D9AAF" />
+          <TextBlock x:Name="RepositoryStatusText" Grid.Row="2" Grid.Column="1" Text="Waiting for a local repository" Foreground="#D8DEE9" />
+        </Grid>
+      </Border>
+
+      <Border Grid.Row="1" Grid.Column="0" Padding="20" Margin="0,0,10,0" Background="#171C24" CornerRadius="10">
+        <StackPanel Spacing="14">
+          <TextBlock Text="Commit graph" FontSize="18" FontWeight="SemiBold" Foreground="#F3F4F6" />
+          <TextBlock Text="The graph will become the primary editing surface. The first scaffold intentionally keeps it read-only." TextWrapping="Wrap" Foreground="#AAB4C3" />
+          <Border Padding="16" Background="#202936" CornerRadius="8">
+            <StackPanel Spacing="6">
+              <TextBlock Text="No commits loaded" Foreground="#D8DEE9" FontWeight="SemiBold" />
+              <TextBlock Text="Open a local Git repository to begin." Foreground="#8D9AAF" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Row="1" Grid.Column="1" Padding="20" Margin="10,0,0,0" Background="#171C24" CornerRadius="10">
+        <StackPanel Spacing="14">
+          <TextBlock Text="Activity" FontSize="18" FontWeight="SemiBold" Foreground="#F3F4F6" />
+          <TextBlock x:Name="ActivityText" Text="Local-only mode. No remote operation has been requested." TextWrapping="Wrap" Foreground="#AAB4C3" />
+          <Border Padding="16" Background="#202936" CornerRadius="8">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Safe starting point" Foreground="#D8DEE9" FontWeight="SemiBold" />
+              <TextBlock Text="The scaffold only reads repository state. Rewrite plans and origin actions will be added behind explicit confirmation gates." TextWrapping="Wrap" Foreground="#8D9AAF" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>
+
