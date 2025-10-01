@@ -1,12 +1,13 @@
 <Window
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:core="using:GitEdit.Core"
     x:Class="GitEdit.MainWindow"
     Title="GitEdit"
-    Width="1040"
-    Height="680"
-    MinWidth="760"
-    MinHeight="480">
+    Width="1120"
+    Height="760"
+    MinWidth="820"
+    MinHeight="520">
   <Grid RowDefinitions="Auto,*" Background="#101318">
     <Border Grid.Row="0" Padding="28,22" Background="#171C24">
       <Grid ColumnDefinitions="*,Auto">
@@ -25,27 +26,56 @@
 
     <Grid Grid.Row="1" Margin="28" RowDefinitions="Auto,*" ColumnDefinitions="2*,3*">
       <Border Grid.Row="0" Grid.ColumnSpan="2" Padding="18" Margin="0,0,0,20" Background="#1C2430" CornerRadius="10">
-        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
           <TextBlock Grid.Row="0" Grid.Column="0" Text="Repository" Foreground="#8D9AAF" Margin="0,0,18,8" />
           <TextBlock x:Name="RepositoryPathText" Grid.Row="0" Grid.Column="1" Text="No repository opened" Foreground="#F3F4F6" TextTrimming="CharacterEllipsis" />
-          <TextBlock Grid.Row="1" Grid.Column="0" Text="Branch / HEAD" Foreground="#8D9AAF" Margin="0,0,18,8" />
-          <TextBlock x:Name="BranchText" Grid.Row="1" Grid.Column="1" Text="—" Foreground="#D8DEE9" />
-          <TextBlock Grid.Row="2" Grid.Column="0" Text="Working tree" Foreground="#8D9AAF" />
-          <TextBlock x:Name="RepositoryStatusText" Grid.Row="2" Grid.Column="1" Text="Waiting for a local repository" Foreground="#D8DEE9" />
+          <TextBlock Grid.Row="1" Grid.Column="0" Text="Kind" Foreground="#8D9AAF" Margin="0,0,18,8" />
+          <TextBlock x:Name="RepositoryKindText" Grid.Row="1" Grid.Column="1" Text="—" Foreground="#D8DEE9" />
+          <TextBlock Grid.Row="2" Grid.Column="0" Text="Branch" Foreground="#8D9AAF" Margin="0,0,18,8" />
+          <TextBlock x:Name="BranchText" Grid.Row="2" Grid.Column="1" Text="—" Foreground="#D8DEE9" />
+          <TextBlock Grid.Row="3" Grid.Column="0" Text="HEAD" Foreground="#8D9AAF" Margin="0,0,18,8" />
+          <TextBlock x:Name="HeadStateText" Grid.Row="3" Grid.Column="1" Text="—" Foreground="#D8DEE9" />
+          <TextBlock Grid.Row="4" Grid.Column="0" Text="Working tree" Foreground="#8D9AAF" />
+          <TextBlock x:Name="RepositoryStatusText" Grid.Row="4" Grid.Column="1" Text="Waiting for a local repository" Foreground="#D8DEE9" />
         </Grid>
       </Border>
 
       <Border Grid.Row="1" Grid.Column="0" Padding="20" Margin="0,0,10,0" Background="#171C24" CornerRadius="10">
-        <StackPanel Spacing="14">
-          <TextBlock Text="Commit graph" FontSize="18" FontWeight="SemiBold" Foreground="#F3F4F6" />
-          <TextBlock Text="The graph will become the primary editing surface. The first scaffold intentionally keeps it read-only." TextWrapping="Wrap" Foreground="#AAB4C3" />
-          <Border Padding="16" Background="#202936" CornerRadius="8">
-            <StackPanel Spacing="6">
-              <TextBlock Text="No commits loaded" Foreground="#D8DEE9" FontWeight="SemiBold" />
-              <TextBlock Text="Open a local Git repository to begin." Foreground="#8D9AAF" />
-            </StackPanel>
-          </Border>
-        </StackPanel>
+        <Grid RowDefinitions="Auto,Auto,*">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <TextBlock Text="Commit graph" FontSize="18" FontWeight="SemiBold" Foreground="#F3F4F6" />
+            <TextBlock x:Name="HistorySummaryText" Grid.Column="1" Text="No history loaded" Foreground="#8D9AAF" VerticalAlignment="Center" />
+          </Grid>
+          <TextBlock Grid.Row="1" Margin="0,8,0,14" Text="Read-only for now. Commit rows expose identity, topology, metadata, and refs before any edit controls are enabled." TextWrapping="Wrap" Foreground="#AAB4C3" />
+          <Grid Grid.Row="2">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <ItemsControl x:Name="CommitList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="core:CommitSnapshot">
+                    <Border Padding="12" Margin="0,0,0,8" Background="#202936" CornerRadius="8">
+                      <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*,Auto">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding ShortId}" Foreground="#8BD5CA" FontFamily="Consolas" Margin="0,0,12,0" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DisplaySubject}" Foreground="#F3F4F6" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding DisplayRefNames}" Foreground="#F4C97A" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Margin="0,7,0,0" Text="{Binding DisplayAuthor}" Foreground="#AAB4C3" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Margin="0,4,0,0" Text="{Binding DisplayCommitter}" Foreground="#8D9AAF" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Row="3" Grid.ColumnSpan="3" Margin="0,4,0,0" Text="{Binding DisplayParents}" Foreground="#8D9AAF" FontFamily="Consolas" TextTrimming="CharacterEllipsis" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <TextBlock
+                x:Name="NoHistoryText"
+                Text="Open a local Git repository to load its history."
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                TextWrapping="Wrap"
+                Foreground="#8D9AAF"
+                IsVisible="True" />
+          </Grid>
+        </Grid>
       </Border>
 
       <Border Grid.Row="1" Grid.Column="1" Padding="20" Margin="10,0,0,0" Background="#171C24" CornerRadius="10">
@@ -54,8 +84,8 @@
           <TextBlock x:Name="ActivityText" Text="Local-only mode. No remote operation has been requested." TextWrapping="Wrap" Foreground="#AAB4C3" />
           <Border Padding="16" Background="#202936" CornerRadius="8">
             <StackPanel Spacing="6">
-              <TextBlock Text="Safe starting point" Foreground="#D8DEE9" FontWeight="SemiBold" />
-              <TextBlock Text="The scaffold only reads repository state. Rewrite plans and origin actions will be added behind explicit confirmation gates." TextWrapping="Wrap" Foreground="#8D9AAF" />
+              <TextBlock Text="Read model boundary" Foreground="#D8DEE9" FontWeight="SemiBold" />
+              <TextBlock Text="GitEdit reads structured output from the local Git CLI. Rewrite plans, recovery points, and origin actions remain disabled until this history model is proven." TextWrapping="Wrap" Foreground="#8D9AAF" />
             </StackPanel>
           </Border>
         </StackPanel>
@@ -63,4 +93,3 @@
     </Grid>
   </Grid>
 </Window>
-
