@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using GitEdit.Core;
@@ -9,6 +10,9 @@ public partial class MainWindow : Window
 {
     private readonly GitRepository _repository = new();
     private readonly string? _initialPath;
+    private IReadOnlyList<CommitSnapshot> _commits = Array.Empty<CommitSnapshot>();
+    private CommitSnapshot? _contextCommit;
+    private HistoryPlan? _pendingPlan;
 
     public MainWindow()
         : this(null)
@@ -120,6 +124,10 @@ public partial class MainWindow : Window
 
     private void ShowSnapshot(RepositorySnapshot snapshot)
     {
+        ClearSelection();
+        _commits = snapshot.Commits;
+        _contextCommit = null;
+        _pendingPlan = null;
         RepositoryPathText.Text = snapshot.RootPath;
         RepositoryKindText.Text = snapshot.RepositoryKind;
         BranchText.Text = snapshot.BranchName;
@@ -135,6 +143,8 @@ public partial class MainWindow : Window
         HistorySummaryText.Text = snapshot.HistoryIsTruncated
             ? $"Showing first {snapshot.Commits.Count} commits · history continues"
             : $"{snapshot.Commits.Count} commit{(snapshot.Commits.Count == 1 ? string.Empty : "s")} loaded";
+        PendingPlanText.Text = _pendingPlan?.DisplaySummary ?? "No history action drafted.";
+        UpdateSelectionState();
         SetActivity($"Local Git ready · {snapshot.GitVersion}");
     }
 
@@ -145,13 +155,148 @@ public partial class MainWindow : Window
         BranchText.Text = "—";
         HeadStateText.Text = "—";
         RepositoryStatusText.Text = "Waiting for a local repository";
+        _commits = Array.Empty<CommitSnapshot>();
+        _contextCommit = null;
+        _pendingPlan = null;
         CommitList.ItemsSource = Array.Empty<CommitSnapshot>();
         NoHistoryText.IsVisible = true;
         HistorySummaryText.Text = "No history loaded";
+        PendingPlanText.Text = _pendingPlan?.DisplaySummary ?? "No history action drafted.";
+        UpdateSelectionState();
     }
 
     private void SetActivity(string message)
     {
         ActivityText.Text = message;
+    }
+
+    private void CommitList_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        UpdateSelectionState();
+    }
+
+    private void CommitRow_OnPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not Control row ||
+            e.GetCurrentPoint(row).Properties.PointerUpdateKind !=
+            PointerUpdateKind.RightButtonPressed)
+        {
+            return;
+        }
+
+        if (row.DataContext is not CommitSnapshot commit)
+        {
+            return;
+        }
+
+        _contextCommit = commit;
+
+        if (!IsCommitSelected(commit.Id))
+        {
+            SelectOnly(commit);
+        }
+    }
+
+    private void CommitContextMenu_OnOpened(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not ContextMenu contextMenu)
+        {
+            return;
+        }
+
+        _contextCommit = contextMenu.Tag as CommitSnapshot;
+        if (_contextCommit is not null && !IsCommitSelected(_contextCommit.Id))
+        {
+            SelectOnly(_contextCommit);
+        }
+
+        var selection = GetSelection();
+        var squashItem = contextMenu.Items
+            .OfType<MenuItem>()
+            .FirstOrDefault(item => string.Equals(item.Tag as string, "squash", StringComparison.Ordinal));
+
+        if (squashItem is not null)
+        {
+            squashItem.IsEnabled = selection.CanSquash;
+        }
+
+        UpdateSelectionState();
+    }
+
+    private void CommitAction_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem menuItem || _contextCommit is null)
+        {
+            return;
+        }
+
+        var plan = (menuItem.Tag as string) switch
+        {
+            "reword" => new RewordCommitPlan(_contextCommit.Id) as HistoryPlan,
+            "metadata" => new EditCommitMetadataPlan(_contextCommit.Id),
+            "squash" => CreateSquashPlan(),
+            _ => null
+        };
+
+        if (plan is null)
+        {
+            return;
+        }
+
+        RoutePlan(plan);
+    }
+
+    private HistoryPlan? CreateSquashPlan()
+    {
+        var selection = GetSelection();
+        if (!selection.CanSquash)
+        {
+            SetActivity($"Cannot draft squash: {selection.UnavailableReason}");
+            return null;
+        }
+
+        return new SquashRangePlan(selection.CommitIds, selection.CommitBelow!.Id);
+    }
+
+    private void RoutePlan(HistoryPlan plan)
+    {
+        _pendingPlan = plan;
+        PendingPlanText.Text = plan.DisplaySummary;
+        SetActivity($"{plan.Operation} drafted from the selected commit state. No Git mutation was started.");
+    }
+
+    private CommitSelection GetSelection() =>
+        CommitSelectionRules.Analyze(_commits, GetSelectedCommits());
+
+    private IReadOnlyList<CommitSnapshot> GetSelectedCommits() =>
+        CommitList.SelectedItems is { } selectedItems
+            ? selectedItems.OfType<CommitSnapshot>().ToArray()
+            : Array.Empty<CommitSnapshot>();
+
+    private bool IsCommitSelected(string commitId) =>
+        GetSelectedCommits().Any(commit => string.Equals(commit.Id, commitId, StringComparison.Ordinal));
+
+    private void UpdateSelectionState()
+    {
+        var selection = GetSelection();
+        SelectionSummaryText.Text = selection.UnavailableReason is null
+            ? selection.DisplaySummary
+            : $"{selection.DisplaySummary} · {selection.UnavailableReason}";
+    }
+
+    private void ClearSelection()
+    {
+        CommitList.SelectedItems?.Clear();
+    }
+
+    private void SelectOnly(CommitSnapshot commit)
+    {
+        if (CommitList.SelectedItems is not { } selectedItems)
+        {
+            return;
+        }
+
+        selectedItems.Clear();
+        selectedItems.Add(commit);
     }
 }

@@ -42,30 +42,65 @@
 
       <Border Grid.Row="1" Grid.Column="0" Padding="20" Margin="0,0,10,0" Background="#171C24" CornerRadius="10">
         <Grid RowDefinitions="Auto,Auto,*">
-          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto">
             <TextBlock Text="Commit graph" FontSize="18" FontWeight="SemiBold" Foreground="#F3F4F6" />
-            <TextBlock x:Name="HistorySummaryText" Grid.Column="1" Text="No history loaded" Foreground="#8D9AAF" VerticalAlignment="Center" />
+            <TextBlock x:Name="HistorySummaryText" Grid.Column="1" Margin="18,0,14,0" Text="No history loaded" Foreground="#8D9AAF" VerticalAlignment="Center" />
+            <TextBlock x:Name="SelectionSummaryText" Grid.Column="2" Text="No commit selected" Foreground="#8BD5CA" VerticalAlignment="Center" />
           </Grid>
-          <TextBlock Grid.Row="1" Margin="0,8,0,14" Text="Read-only for now. Commit rows expose identity, topology, metadata, and refs before any edit controls are enabled." TextWrapping="Wrap" Foreground="#AAB4C3" />
+          <TextBlock Grid.Row="1" Margin="0,8,0,14" Text="Select one commit or a range. Right-click drafts a qualified action; Git history remains unchanged until a later preview and confirmation flow." TextWrapping="Wrap" Foreground="#AAB4C3" />
           <Grid Grid.Row="2">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-              <ItemsControl x:Name="CommitList">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="core:CommitSnapshot">
-                    <Border Padding="12" Margin="0,0,0,8" Background="#202936" CornerRadius="8">
-                      <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*,Auto">
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding ShortId}" Foreground="#8BD5CA" FontFamily="Consolas" Margin="0,0,12,0" />
-                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DisplaySubject}" Foreground="#F3F4F6" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding DisplayRefNames}" Foreground="#F4C97A" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Margin="0,7,0,0" Text="{Binding DisplayAuthor}" Foreground="#AAB4C3" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Margin="0,4,0,0" Text="{Binding DisplayCommitter}" Foreground="#8D9AAF" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Row="3" Grid.ColumnSpan="3" Margin="0,4,0,0" Text="{Binding DisplayParents}" Foreground="#8D9AAF" FontFamily="Consolas" TextTrimming="CharacterEllipsis" />
-                      </Grid>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
+            <ListBox
+                x:Name="CommitList"
+                SelectionMode="Multiple"
+                SelectionChanged="CommitList_OnSelectionChanged"
+                Background="Transparent"
+                BorderThickness="0">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                  <Setter Property="Padding" Value="0" />
+                  <Setter Property="Margin" Value="0,0,0,8" />
+                  <Setter Property="Background" Value="#202936" />
+                  <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+                <Style Selector="ListBoxItem:pointerover">
+                  <Setter Property="Background" Value="#2B3A4B" />
+                </Style>
+                <Style Selector="ListBoxItem:selected">
+                  <Setter Property="Background" Value="#35506B" />
+                </Style>
+                <Style Selector="ListBoxItem:selected:pointerover">
+                  <Setter Property="Background" Value="#42627C" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="core:CommitSnapshot">
+                  <Border
+                      Padding="12"
+                      Background="Transparent"
+                      CornerRadius="8"
+                      PointerPressed="CommitRow_OnPointerPressed">
+                    <Border.ContextMenu>
+                      <ContextMenu
+                          Tag="{Binding}"
+                          Opened="CommitContextMenu_OnOpened">
+                        <MenuItem Header="Reword commit..." Tag="reword" Click="CommitAction_OnClick" />
+                        <MenuItem Header="Edit metadata..." Tag="metadata" Click="CommitAction_OnClick" />
+                        <Separator />
+                        <MenuItem Header="Squash selected range" Tag="squash" Click="CommitAction_OnClick" />
+                      </ContextMenu>
+                    </Border.ContextMenu>
+                    <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*,Auto">
+                      <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding ShortId}" Foreground="#8BD5CA" FontFamily="Consolas" Margin="0,0,12,0" />
+                      <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DisplaySubject}" Foreground="#F3F4F6" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding DisplayRefNames}" Foreground="#F4C97A" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Margin="0,7,0,0" Text="{Binding DisplayAuthor}" Foreground="#AAB4C3" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Margin="0,4,0,0" Text="{Binding DisplayCommitter}" Foreground="#8D9AAF" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Row="3" Grid.ColumnSpan="3" Margin="0,4,0,0" Text="{Binding DisplayParents}" Foreground="#8D9AAF" FontFamily="Consolas" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
             <TextBlock
                 x:Name="NoHistoryText"
                 Text="Open a local Git repository to load its history."
@@ -84,8 +119,14 @@
           <TextBlock x:Name="ActivityText" Text="Local-only mode. No remote operation has been requested." TextWrapping="Wrap" Foreground="#AAB4C3" />
           <Border Padding="16" Background="#202936" CornerRadius="8">
             <StackPanel Spacing="6">
+              <TextBlock Text="Pending plan" Foreground="#D8DEE9" FontWeight="SemiBold" />
+              <TextBlock x:Name="PendingPlanText" Text="No history action drafted." TextWrapping="Wrap" Foreground="#8D9AAF" />
+            </StackPanel>
+          </Border>
+          <Border Padding="16" Background="#202936" CornerRadius="8">
+            <StackPanel Spacing="6">
               <TextBlock Text="Read model boundary" Foreground="#D8DEE9" FontWeight="SemiBold" />
-              <TextBlock Text="GitEdit reads structured output from the local Git CLI. Rewrite plans, recovery points, and origin actions remain disabled until this history model is proven." TextWrapping="Wrap" Foreground="#8D9AAF" />
+              <TextBlock Text="GitEdit reads structured output from the local Git CLI. Right-click actions currently create draft plans only; recovery points, mutation, and origin actions remain disabled." TextWrapping="Wrap" Foreground="#8D9AAF" />
             </StackPanel>
           </Border>
         </StackPanel>
