@@ -223,23 +223,40 @@ public partial class MainWindow : Window
         UpdateSelectionState();
     }
 
-    private void CommitAction_OnClick(object? sender, RoutedEventArgs e)
+    private async void CommitAction_OnClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not MenuItem menuItem || _contextCommit is null)
         {
             return;
         }
 
-        var plan = (menuItem.Tag as string) switch
+        switch (menuItem.Tag as string)
         {
-            "reword" => new RewordCommitPlan(_contextCommit.Id) as HistoryPlan,
-            "metadata" => new EditCommitMetadataPlan(_contextCommit.Id),
-            "squash" => CreateSquashPlan(),
-            _ => null
-        };
+            case "reword":
+                await OpenEditDialogAsync(_contextCommit, CommitEditMode.Reword);
+                break;
+            case "metadata":
+                await OpenEditDialogAsync(_contextCommit, CommitEditMode.Metadata);
+                break;
+            case "squash":
+                var plan = CreateSquashPlan();
+                if (plan is not null)
+                {
+                    RoutePlan(plan);
+                }
+
+                break;
+        }
+    }
+
+    private async Task OpenEditDialogAsync(CommitSnapshot commit, CommitEditMode mode)
+    {
+        var dialog = new CommitEditWindow(commit, mode);
+        var plan = await dialog.ShowDialog<HistoryPlan?>(this);
 
         if (plan is null)
         {
+            SetActivity($"{mode} draft cancelled. No Git mutation was started.");
             return;
         }
 

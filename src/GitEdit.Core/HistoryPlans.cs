@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace GitEdit.Core;
 
 /// <summary>
@@ -110,6 +112,83 @@ public static class CommitSelectionRules
         id.Length <= 12 ? id : id[..12];
 }
 
+public sealed record CommitMetadataDraft(
+    string AuthorName,
+    string AuthorEmail,
+    DateTimeOffset AuthorDate,
+    string CommitterName,
+    string CommitterEmail,
+    DateTimeOffset CommitterDate)
+{
+    public string DisplaySummary =>
+        $"author {AuthorName} <{AuthorEmail}> at {CommitEditRules.FormatDate(AuthorDate)}; " +
+        $"committer {CommitterName} <{CommitterEmail}> at {CommitEditRules.FormatDate(CommitterDate)}";
+}
+
+public static class CommitEditRules
+{
+    public const string DateFormat = "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz";
+
+    public static string FormatDate(DateTimeOffset value) =>
+        value.ToString(DateFormat, CultureInfo.InvariantCulture);
+
+    public static bool TryParseDate(string? value, out DateTimeOffset result) =>
+        DateTimeOffset.TryParseExact(
+            value?.Trim(),
+            DateFormat,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out result);
+
+    public static string? ValidateMessage(string subject, string body)
+    {
+        if (string.IsNullOrWhiteSpace(subject))
+        {
+            return "A commit subject is required.";
+        }
+
+        if (subject.Contains('\r') || subject.Contains('\n'))
+        {
+            return "The commit subject must stay on one line.";
+        }
+
+        if (subject.Contains('\0') || body.Contains('\0'))
+        {
+            return "Commit messages cannot contain a NUL character.";
+        }
+
+        return null;
+    }
+
+    public static string? ValidateMetadata(CommitMetadataDraft metadata)
+    {
+        if (string.IsNullOrWhiteSpace(metadata.AuthorName) ||
+            string.IsNullOrWhiteSpace(metadata.AuthorEmail))
+        {
+            return "Author name and email are required.";
+        }
+
+        if (string.IsNullOrWhiteSpace(metadata.CommitterName) ||
+            string.IsNullOrWhiteSpace(metadata.CommitterEmail))
+        {
+            return "Committer name and email are required.";
+        }
+
+        if (ContainsLineBreakOrNul(metadata.AuthorName) ||
+            ContainsLineBreakOrNul(metadata.AuthorEmail) ||
+            ContainsLineBreakOrNul(metadata.CommitterName) ||
+            ContainsLineBreakOrNul(metadata.CommitterEmail))
+        {
+            return "Identity fields cannot contain line breaks or NUL characters.";
+        }
+
+        return null;
+    }
+
+    private static bool ContainsLineBreakOrNul(string value) =>
+        value.Contains('\r') || value.Contains('\n') || value.Contains('\0');
+}
+
 /// <summary>
 /// A user-level history operation drafted from a selection. These plans are not executable yet.
 /// </summary>
@@ -123,20 +202,28 @@ public abstract record HistoryPlan
         id.Length <= 12 ? id : id[..12];
 }
 
-public sealed record RewordCommitPlan(string CommitId) : HistoryPlan
+public sealed record RewordCommitPlan(
+    string CommitId,
+    string Subject,
+    string Body) : HistoryPlan
 {
     public override string Operation => "Reword commit";
 
     public override string DisplaySummary =>
-        $"Draft plan · reword commit {Shorten(CommitId)} · execution is not implemented yet.";
+        $"Draft plan · reword commit {Shorten(CommitId)} · subject: {Subject} · " +
+        $"body: {(string.IsNullOrEmpty(Body) ? "empty" : $"{Body.Length} characters")} · " +
+        "execution is not implemented yet.";
 }
 
-public sealed record EditCommitMetadataPlan(string CommitId) : HistoryPlan
+public sealed record EditCommitMetadataPlan(
+    string CommitId,
+    CommitMetadataDraft Metadata) : HistoryPlan
 {
     public override string Operation => "Edit commit metadata";
 
     public override string DisplaySummary =>
-        $"Draft plan · edit metadata for {Shorten(CommitId)} · execution is not implemented yet.";
+        $"Draft plan · edit metadata for {Shorten(CommitId)} · {Metadata.DisplaySummary} · " +
+        "execution is not implemented yet.";
 }
 
 public sealed record SquashRangePlan(
