@@ -1,0 +1,255 @@
+namespace GitEdit.Core;
+
+public sealed record RewritePreview(
+    string Operation,
+    string TargetCommitId,
+    string? BaseCommitId,
+    IReadOnlyList<string> SelectedCommitIds,
+    IReadOnlyList<CommitSnapshot> RewriteCommits,
+    IReadOnlyList<string> Blockers,
+    IReadOnlyList<string> Warnings)
+{
+    public bool CanProceed => Blockers.Count == 0;
+
+    public string TargetShortId => Shorten(TargetCommitId);
+
+    public string BaseShortId =>
+        string.IsNullOrWhiteSpace(BaseCommitId) ? "(root)" : Shorten(BaseCommitId);
+
+    public string HeadShortId =>
+        RewriteCommits.Count == 0 ? "(unknown)" : Shorten(RewriteCommits[^1].Id);
+
+    public string DisplayStatus =>
+        CanProceed
+            ? "Preview is structurally valid for the future executor."
+            : $"Preview blocked: {Blockers[0]}";
+
+    public string DisplayRange =>
+        $"{TargetShortId} → {HeadShortId} · {RewriteCommits.Count} commit{(RewriteCommits.Count == 1 ? string.Empty : "s")} in the current HEAD path";
+
+    private static string Shorten(string id) =>
+        id.Length <= 12 ? id : id[..12];
+}
+
+public static class RewritePreviewBuilder
+{
+    public static RewritePreview Build(
+        RepositorySnapshot snapshot,
+        HistoryPlan plan)
+    {
+        var blockers = new List<string>();
+        var warnings = new List<string>();
+        var commitsById = snapshot.Commits
+            .ToDictionary(commit => commit.Id, StringComparer.Ordinal);
+        var (targetId, selectedIds) = GetTargets(plan);
+
+        if (snapshot.RepositoryKind == "Bare repository")
+        {
+            blockers.Add("A bare repository has no work tree for the initial rewrite workflow.");
+        }
+
+        if (snapshot.IsDirty)
+        {
+            blockers.Add("The working tree has changes; commit rewriting requires a clean work tree.");
+        }
+
+        if (string.IsNullOrWhiteSpace(snapshot.HeadCommitId))
+        {
+            blockers.Add("The repository has no committed HEAD.");
+        }
+
+        if (!commitsById.ContainsKey(targetId))
+        {
+            blockers.Add($"Target commit {Shorten(targetId)} is not in the loaded history.");
+        }
+
+        var selectedCommits = new List<CommitSnapshot>();
+        foreach (var selectedId in selectedIds)
+        {
+            if (!commitsById.TryGetValue(selectedId, out var selectedCommit))
+            {
+                blockers.Add($"Selected commit {Shorten(selectedId)} is not in the loaded history.");
+                continue;
+            }
+
+            selectedCommits.Add(selectedCommit);
+        }
+
+        if (blockers.Count > 0 && string.IsNullOrWhiteSpace(snapshot.HeadCommitId))
+        {
+            return CreateBlockedPreview(
+                plan,
+                targetId,
+                selectedIds,
+                blockers,
+                warnings);
+        }
+
+        if (!commitsById.TryGetValue(targetId, out var targetCommit) ||
+            !commitsById.ContainsKey(snapshot.HeadCommitId))
+        {
+            blockers.Add("The target or current HEAD cannot be resolved from the loaded commit graph.");
+            return CreateBlockedPreview(
+                plan,
+                targetId,
+                selectedIds,
+                blockers,
+                warnings);
+        }
+
+        var path = BuildFirstParentPath(
+            commitsById,
+            snapshot.HeadCommitId,
+            targetId);
+
+        if (path is null)
+        {
+            blockers.Add("The target is not on the current HEAD first-parent path.");
+        }
+
+        var rewriteCommits = path ?? Array.Empty<CommitSnapshot>();
+        if (rewriteCommits.Any(commit => commit.ParentIds.Count > 1))
+        {
+            blockers.Add("The current rewrite preview does not yet support merge commits.");
+        }
+
+        if (plan is SquashRangePlan squashPlan)
+        {
+            ValidateSquashRange(
+                squashPlan,
+                rewriteCommits,
+                selectedCommits,
+                blockers);
+        }
+
+        if (snapshot.HistoryIsTruncated)
+        {
+            warnings.Add("The initial history window is truncated outside or below this path; the executor must re-check the repository before mutation.");
+        }
+
+        if (snapshot.HeadState == "Detached HEAD")
+        {
+            warnings.Add("HEAD is detached; a future executor must preserve the detached state explicitly.");
+        }
+
+        var namedRefs = rewriteCommits
+            .SelectMany(commit => commit.RefNames)
+            .Where(name => !string.Equals(name, "HEAD", StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (namedRefs.Length > 0)
+        {
+            warnings.Add($"Named refs point into the rewrite path: {string.Join(", ", namedRefs)}.");
+        }
+
+        var baseCommitId = targetCommit.ParentIds.Count == 1
+            ? targetCommit.ParentIds[0]
+            : null;
+
+        return new RewritePreview(
+            plan.Operation,
+            targetId,
+            baseCommitId,
+            selectedIds,
+            rewriteCommits,
+            blockers,
+            warnings);
+    }
+
+    private static (string TargetId, IReadOnlyList<string> SelectedIds) GetTargets(
+        HistoryPlan plan) =>
+        plan switch
+        {
+            RewordCommitPlan reword => (reword.CommitId, [reword.CommitId]),
+            EditCommitMetadataPlan metadata => (metadata.CommitId, [metadata.CommitId]),
+            SquashRangePlan squash => (squash.TargetCommitId, squash.CommitIds),
+            _ => throw new ArgumentOutOfRangeException(nameof(plan), plan, "Unknown history plan.")
+        };
+
+    private static IReadOnlyList<CommitSnapshot>? BuildFirstParentPath(
+        IReadOnlyDictionary<string, CommitSnapshot> commitsById,
+        string headId,
+        string targetId)
+    {
+        var newestToOldest = new List<CommitSnapshot>();
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        var currentId = headId;
+
+        while (visited.Add(currentId) &&
+               commitsById.TryGetValue(currentId, out var current))
+        {
+            newestToOldest.Add(current);
+            if (string.Equals(current.Id, targetId, StringComparison.Ordinal))
+            {
+                newestToOldest.Reverse();
+                return newestToOldest;
+            }
+
+            if (current.ParentIds.Count == 0)
+            {
+                break;
+            }
+
+            currentId = current.ParentIds[0];
+        }
+
+        return null;
+    }
+
+    private static void ValidateSquashRange(
+        SquashRangePlan plan,
+        IReadOnlyList<CommitSnapshot> rewriteCommits,
+        IReadOnlyList<CommitSnapshot> selectedCommits,
+        ICollection<string> blockers)
+    {
+        if (plan.CommitIds.Count == 0)
+        {
+            blockers.Add("The squash range is empty.");
+            return;
+        }
+
+        if (rewriteCommits.Count == 0)
+        {
+            return;
+        }
+
+        var rewriteIds = rewriteCommits
+            .Select(commit => commit.Id)
+            .ToArray();
+        var expectedSelectedIds = rewriteIds
+            .Skip(1)
+            .Take(plan.CommitIds.Count)
+            .ToHashSet(StringComparer.Ordinal);
+        var actualSelectedIds = plan.CommitIds.ToHashSet(StringComparer.Ordinal);
+
+        if (selectedCommits.Count != plan.CommitIds.Count ||
+            expectedSelectedIds.Count != actualSelectedIds.Count ||
+            !expectedSelectedIds.SetEquals(actualSelectedIds))
+        {
+            blockers.Add("The selected commits are not the contiguous first-parent range immediately above the squash target.");
+        }
+
+        if (rewriteCommits[0].Id != plan.TargetCommitId)
+        {
+            blockers.Add("The squash target is not the older commit immediately below the selected range.");
+        }
+    }
+
+    private static RewritePreview CreateBlockedPreview(
+        HistoryPlan plan,
+        string targetId,
+        IReadOnlyList<string> selectedIds,
+        IReadOnlyList<string> blockers,
+        IReadOnlyList<string> warnings) =>
+        new(
+            plan.Operation,
+            targetId,
+            null,
+            selectedIds,
+            Array.Empty<CommitSnapshot>(),
+            blockers,
+            warnings);
+
+    private static string Shorten(string id) =>
+        id.Length <= 12 ? id : id[..12];
+}

@@ -10,6 +10,7 @@ public partial class MainWindow : Window
 {
     private readonly GitRepository _repository = new();
     private readonly string? _initialPath;
+    private RepositorySnapshot? _snapshot;
     private IReadOnlyList<CommitSnapshot> _commits = Array.Empty<CommitSnapshot>();
     private CommitSnapshot? _contextCommit;
     private HistoryPlan? _pendingPlan;
@@ -125,6 +126,7 @@ public partial class MainWindow : Window
     private void ShowSnapshot(RepositorySnapshot snapshot)
     {
         ClearSelection();
+        _snapshot = snapshot;
         _commits = snapshot.Commits;
         _contextCommit = null;
         _pendingPlan = null;
@@ -143,6 +145,7 @@ public partial class MainWindow : Window
         HistorySummaryText.Text = snapshot.HistoryIsTruncated
             ? $"Showing first {snapshot.Commits.Count} commits · history continues"
             : $"{snapshot.Commits.Count} commit{(snapshot.Commits.Count == 1 ? string.Empty : "s")} loaded";
+        PreviewPlanButton.IsEnabled = false;
         PendingPlanText.Text = _pendingPlan?.DisplaySummary ?? "No history action drafted.";
         UpdateSelectionState();
         SetActivity($"Local Git ready · {snapshot.GitVersion}");
@@ -156,11 +159,13 @@ public partial class MainWindow : Window
         HeadStateText.Text = "—";
         RepositoryStatusText.Text = "Waiting for a local repository";
         _commits = Array.Empty<CommitSnapshot>();
+        _snapshot = null;
         _contextCommit = null;
         _pendingPlan = null;
         CommitList.ItemsSource = Array.Empty<CommitSnapshot>();
         NoHistoryText.IsVisible = true;
         HistorySummaryText.Text = "No history loaded";
+        PreviewPlanButton.IsEnabled = false;
         PendingPlanText.Text = _pendingPlan?.DisplaySummary ?? "No history action drafted.";
         UpdateSelectionState();
     }
@@ -278,8 +283,26 @@ public partial class MainWindow : Window
     private void RoutePlan(HistoryPlan plan)
     {
         _pendingPlan = plan;
+        PreviewPlanButton.IsEnabled = true;
         PendingPlanText.Text = plan.DisplaySummary;
         SetActivity($"{plan.Operation} drafted from the selected commit state. No Git mutation was started.");
+    }
+
+    private async void PreviewPlan_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (_snapshot is null || _pendingPlan is null)
+        {
+            SetActivity("There is no local draft plan to preview.");
+            return;
+        }
+
+        var preview = RewritePreviewBuilder.Build(_snapshot, _pendingPlan);
+        var dialog = new RewritePreviewWindow(_pendingPlan, preview);
+        await dialog.ShowDialog(this);
+
+        SetActivity(preview.CanProceed
+            ? "Preview closed. No Git mutation was started."
+            : $"Preview closed; operation remains blocked: {preview.Blockers[0]}");
     }
 
     private CommitSelection GetSelection() =>
