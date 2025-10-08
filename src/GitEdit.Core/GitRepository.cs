@@ -186,7 +186,7 @@ public sealed class GitRepository
             "--all",
             $"--max-count={HistoryLimit + 1}",
             "--date=iso-strict",
-            "--pretty=format:%x1e%H%x00%P%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%b%x00"
+            "--pretty=format:%x1e%H%x00%P%x00%T%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%s%x00%b%x00%B%x00"
         };
 
         if (head.Succeeded)

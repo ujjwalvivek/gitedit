@@ -9,6 +9,7 @@ namespace GitEdit;
 public partial class MainWindow : Window
 {
     private readonly GitRepository _repository = new();
+    private readonly GitRewriteExecutor _rewriteExecutor = new();
     private readonly string? _initialPath;
     private RepositorySnapshot? _snapshot;
     private IReadOnlyList<CommitSnapshot> _commits = Array.Empty<CommitSnapshot>();
@@ -296,13 +297,69 @@ public partial class MainWindow : Window
             return;
         }
 
-        var preview = RewritePreviewBuilder.Build(_snapshot, _pendingPlan);
-        var dialog = new RewritePreviewWindow(_pendingPlan, preview);
-        await dialog.ShowDialog(this);
+        var snapshot = _snapshot;
+        var plan = _pendingPlan;
+        var preview = RewritePreviewBuilder.Build(snapshot, plan);
+        var dialog = new RewritePreviewWindow(plan, preview);
+        var applyRequested = await dialog.ShowDialog<bool>(this);
 
-        SetActivity(preview.CanProceed
-            ? "Preview closed. No Git mutation was started."
-            : $"Preview closed; operation remains blocked: {preview.Blockers[0]}");
+        if (!applyRequested)
+        {
+            SetActivity(preview.CanProceed
+                ? "Preview closed. No Git mutation was started."
+                : $"Preview closed; operation remains blocked: {preview.Blockers[0]}");
+            return;
+        }
+
+        await ApplyPlanAsync(snapshot, plan, preview);
+    }
+
+    private async Task ApplyPlanAsync(
+        RepositorySnapshot snapshot,
+        HistoryPlan plan,
+        RewritePreview preview)
+    {
+        OpenRepositoryButton.IsEnabled = false;
+        PreviewPlanButton.IsEnabled = false;
+        SetActivity("Verifying the local repository and creating a recovery ref...");
+
+        try
+        {
+            var result = await _rewriteExecutor.ApplyAsync(snapshot, plan, preview);
+            if (!result.Succeeded)
+            {
+                SetActivity(result.Summary);
+                return;
+            }
+
+            SetActivity($"{result.Summary} Refreshing the local read model...");
+            var refreshed = await _repository.OpenAsync(snapshot.RootPath);
+            if (!refreshed.Succeeded || refreshed.Snapshot is null)
+            {
+                SetActivity(
+                    $"{result.Summary} The rewrite completed, but refresh failed: {refreshed.Error ?? "unknown Git error"}");
+                return;
+            }
+
+            ShowSnapshot(refreshed.Snapshot);
+            SetActivity(result.Summary);
+        }
+        catch (OperationCanceledException)
+        {
+            SetActivity("Local rewrite cancelled. Check the recovery ref and repository state before retrying.");
+        }
+        catch (Exception exception)
+        {
+            SetActivity($"Local rewrite failed: {exception.Message}");
+        }
+        finally
+        {
+            OpenRepositoryButton.IsEnabled = true;
+            if (_pendingPlan is not null)
+            {
+                PreviewPlanButton.IsEnabled = true;
+            }
+        }
     }
 
     private CommitSelection GetSelection() =>

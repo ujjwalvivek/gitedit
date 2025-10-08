@@ -17,6 +17,21 @@ public sealed class GitCommandRunner
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken = default)
     {
+        return await RunAsync(
+            workingDirectory,
+            arguments,
+            standardInput: null,
+            environment: null,
+            cancellationToken);
+    }
+
+    public async Task<GitCommandResult> RunAsync(
+        string workingDirectory,
+        IReadOnlyList<string> arguments,
+        string? standardInput,
+        IReadOnlyDictionary<string, string>? environment,
+        CancellationToken cancellationToken = default)
+    {
         if (!Directory.Exists(workingDirectory))
         {
             return new GitCommandResult(
@@ -33,6 +48,7 @@ public sealed class GitCommandRunner
                 WorkingDirectory = workingDirectory,
                 UseShellExecute = false,
                 CreateNoWindow = true,
+                RedirectStandardInput = standardInput is not null,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             }
@@ -41,6 +57,14 @@ public sealed class GitCommandRunner
         foreach (var argument in arguments)
         {
             process.StartInfo.ArgumentList.Add(argument);
+        }
+
+        if (environment is not null)
+        {
+            foreach (var pair in environment)
+            {
+                process.StartInfo.Environment[pair.Key] = pair.Value;
+            }
         }
 
         try
@@ -63,6 +87,15 @@ public sealed class GitCommandRunner
 
         try
         {
+            if (standardInput is not null)
+            {
+                await process.StandardInput.WriteAsync(
+                    standardInput.AsMemory(),
+                    cancellationToken);
+                await process.StandardInput.FlushAsync(cancellationToken);
+                process.StandardInput.Close();
+            }
+
             await process.WaitForExitAsync(cancellationToken);
         }
         catch
@@ -92,4 +125,3 @@ public sealed class GitCommandRunner
         }
     }
 }
-

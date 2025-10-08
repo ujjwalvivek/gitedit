@@ -1,0 +1,283 @@
+using System.Globalization;
+
+namespace GitEdit.Core;
+
+public sealed record RewriteExecutionResult(
+    bool Succeeded,
+    string Summary,
+    string? RecoveryRefName,
+    string? OldHeadId,
+    string? NewHeadId,
+    IReadOnlyDictionary<string, string> RewrittenCommitIds)
+{
+    public static RewriteExecutionResult Failure(
+        string summary,
+        string? recoveryRefName = null,
+        string? oldHeadId = null,
+        IReadOnlyDictionary<string, string>? rewrittenCommitIds = null) =>
+        new(
+            false,
+            summary,
+            recoveryRefName,
+            oldHeadId,
+            null,
+            rewrittenCommitIds ?? new Dictionary<string, string>(StringComparer.Ordinal));
+}
+
+public sealed class GitRewriteExecutor
+{
+    private readonly GitCommandRunner _runner;
+
+    public GitRewriteExecutor(GitCommandRunner? runner = null)
+    {
+        _runner = runner ?? new GitCommandRunner();
+    }
+
+    public async Task<RewriteExecutionResult> ApplyAsync(
+        RepositorySnapshot snapshot,
+        HistoryPlan plan,
+        RewritePreview preview,
+        CancellationToken cancellationToken = default)
+    {
+        if (!preview.CanProceed)
+        {
+            return RewriteExecutionResult.Failure(
+                $"The rewrite is blocked: {preview.Blockers[0]}",
+                oldHeadId: snapshot.HeadCommitId);
+        }
+
+        if (plan is not RewordCommitPlan && plan is not EditCommitMetadataPlan)
+        {
+            return RewriteExecutionResult.Failure(
+                "This operation is currently preview-only; local apply supports only linear reword and metadata plans.",
+                oldHeadId: snapshot.HeadCommitId);
+        }
+
+        var currentHead = await _runner.RunAsync(
+            snapshot.RootPath,
+            ["rev-parse", "--verify", "HEAD^{commit}"],
+            cancellationToken);
+        if (!currentHead.Succeeded)
+        {
+            return RewriteExecutionResult.Failure(
+                FormatFailure("Could not verify the current HEAD before applying.", currentHead),
+                oldHeadId: snapshot.HeadCommitId);
+        }
+
+        var currentHeadId = currentHead.StandardOutput.Trim();
+        if (!string.Equals(currentHeadId, snapshot.HeadCommitId, StringComparison.Ordinal))
+        {
+            return RewriteExecutionResult.Failure(
+                "The repository changed after the preview. Refresh and preview the plan again.",
+                oldHeadId: snapshot.HeadCommitId);
+        }
+
+        var status = await _runner.RunAsync(
+            snapshot.RootPath,
+            ["status", "--porcelain=v1"],
+            cancellationToken);
+        if (!status.Succeeded)
+        {
+            return RewriteExecutionResult.Failure(
+                FormatFailure("Could not verify the working tree before applying.", status),
+                oldHeadId: snapshot.HeadCommitId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status.StandardOutput))
+        {
+            return RewriteExecutionResult.Failure(
+                "The working tree is no longer clean. Refresh and preview the plan again.",
+                oldHeadId: snapshot.HeadCommitId);
+        }
+
+        var recoveryRef = BuildRecoveryRef(snapshot.HeadCommitId);
+        var recovery = await _runner.RunAsync(
+            snapshot.RootPath,
+            ["update-ref", recoveryRef, snapshot.HeadCommitId, ZeroObjectId],
+            cancellationToken);
+        if (!recovery.Succeeded)
+        {
+            return RewriteExecutionResult.Failure(
+                FormatFailure("Could not create the local recovery ref.", recovery),
+                oldHeadId: snapshot.HeadCommitId);
+        }
+
+        var rewrittenCommitIds = new Dictionary<string, string>(StringComparer.Ordinal);
+        string? previousNewId = null;
+
+        foreach (var commit in preview.RewriteCommits)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var arguments = new List<string>
+            {
+                "commit-tree",
+                commit.TreeId
+            };
+
+            if (previousNewId is not null)
+            {
+                arguments.Add("-p");
+                arguments.Add(previousNewId);
+            }
+            else if (commit.ParentIds.Count == 1)
+            {
+                arguments.Add("-p");
+                arguments.Add(commit.ParentIds[0]);
+            }
+
+            var metadata = GetMetadata(commit, plan);
+            var environment = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["GIT_AUTHOR_NAME"] = metadata.AuthorName,
+                ["GIT_AUTHOR_EMAIL"] = metadata.AuthorEmail,
+                ["GIT_AUTHOR_DATE"] = CommitEditRules.FormatDate(metadata.AuthorDate),
+                ["GIT_COMMITTER_NAME"] = metadata.CommitterName,
+                ["GIT_COMMITTER_EMAIL"] = metadata.CommitterEmail,
+                ["GIT_COMMITTER_DATE"] = CommitEditRules.FormatDate(metadata.CommitterDate)
+            };
+            var message = GetMessage(commit, plan);
+
+            var created = await _runner.RunAsync(
+                snapshot.RootPath,
+                arguments,
+                message,
+                environment,
+                cancellationToken);
+            if (!created.Succeeded)
+            {
+                return RewriteExecutionResult.Failure(
+                    FormatFailure(
+                        $"Git could not rebuild commit {Shorten(commit.Id)}.",
+                        created) +
+                    $" Recovery ref: {recoveryRef}.",
+                    recoveryRef,
+                    snapshot.HeadCommitId,
+                    rewrittenCommitIds);
+            }
+
+            var newId = created.StandardOutput.Trim();
+            if (newId.Length < 40)
+            {
+                return RewriteExecutionResult.Failure(
+                    $"Git returned an invalid commit ID while rebuilding {Shorten(commit.Id)}. Recovery ref: {recoveryRef}.",
+                    recoveryRef,
+                    snapshot.HeadCommitId,
+                    rewrittenCommitIds);
+            }
+
+            rewrittenCommitIds[commit.Id] = newId;
+            previousNewId = newId;
+        }
+
+        if (previousNewId is null)
+        {
+            return RewriteExecutionResult.Failure(
+                $"The preview contained no commits to rewrite. Recovery ref: {recoveryRef}.",
+                recoveryRef,
+                snapshot.HeadCommitId,
+                rewrittenCommitIds);
+        }
+
+        var headRef = await ResolveHeadRefAsync(snapshot.RootPath, cancellationToken);
+        var update = await _runner.RunAsync(
+            snapshot.RootPath,
+            ["update-ref", headRef, previousNewId, snapshot.HeadCommitId],
+            cancellationToken);
+        if (!update.Succeeded)
+        {
+            return RewriteExecutionResult.Failure(
+                FormatFailure(
+                    $"Git rebuilt the commits but could not update {headRef}.",
+                    update) +
+                $" Recovery ref: {recoveryRef}.",
+                recoveryRef,
+                snapshot.HeadCommitId,
+                rewrittenCommitIds);
+        }
+
+        return new RewriteExecutionResult(
+            true,
+            $"Applied {plan.Operation}. {rewrittenCommitIds.Count} commit{(rewrittenCommitIds.Count == 1 ? string.Empty : "s")} rebuilt. Recovery ref: {recoveryRef}.",
+            recoveryRef,
+            snapshot.HeadCommitId,
+            previousNewId,
+            rewrittenCommitIds);
+    }
+
+    private async Task<string> ResolveHeadRefAsync(
+        string workingDirectory,
+        CancellationToken cancellationToken)
+    {
+        var symbolicHead = await _runner.RunAsync(
+            workingDirectory,
+            ["symbolic-ref", "--quiet", "HEAD"],
+            cancellationToken);
+
+        return symbolicHead.Succeeded &&
+               !string.IsNullOrWhiteSpace(symbolicHead.StandardOutput)
+            ? symbolicHead.StandardOutput.Trim()
+            : "HEAD";
+    }
+
+    private static CommitMetadataDraft GetMetadata(
+        CommitSnapshot commit,
+        HistoryPlan plan)
+    {
+        if (commit.Id == plan switch
+            {
+                RewordCommitPlan reword => reword.CommitId,
+                EditCommitMetadataPlan metadata => metadata.CommitId,
+                _ => string.Empty
+            } &&
+            plan is EditCommitMetadataPlan metadataPlan)
+        {
+            return metadataPlan.Metadata;
+        }
+
+        return new CommitMetadataDraft(
+            commit.AuthorName,
+            commit.AuthorEmail,
+            commit.AuthorDate,
+            commit.CommitterName,
+            commit.CommitterEmail,
+            commit.CommitterDate);
+    }
+
+    private static string GetMessage(
+        CommitSnapshot commit,
+        HistoryPlan plan)
+    {
+        if (plan is RewordCommitPlan reword &&
+            string.Equals(commit.Id, reword.CommitId, StringComparison.Ordinal))
+        {
+            return string.IsNullOrEmpty(reword.Body)
+                ? reword.Subject
+                : $"{reword.Subject}\n\n{reword.Body}";
+        }
+
+        return commit.Message;
+    }
+
+    private static string BuildRecoveryRef(string headId)
+    {
+        var timestamp = DateTimeOffset.UtcNow.ToString(
+            "yyyyMMdd'T'HHmmssfff'Z'",
+            CultureInfo.InvariantCulture);
+        var nonce = Guid.NewGuid().ToString("N")[..8];
+        return $"refs/git-edit/recovery/{timestamp}-{Shorten(headId)}-{nonce}";
+    }
+
+    private static string ZeroObjectId => new('0', 40);
+
+    private static string FormatFailure(string prefix, GitCommandResult result)
+    {
+        var detail = result.StandardError.Trim();
+        return string.IsNullOrWhiteSpace(detail)
+            ? $"{prefix} (exit code {result.ExitCode})."
+            : $"{prefix} {detail}";
+    }
+
+    private static string Shorten(string id) =>
+        id.Length <= 12 ? id : id[..12];
+}

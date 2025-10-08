@@ -190,7 +190,7 @@ public static class CommitEditRules
 }
 
 /// <summary>
-/// A user-level history operation drafted from a selection. These plans are not executable yet.
+/// A user-level history operation drafted from a selection. Execution remains a separate executor boundary.
 /// </summary>
 public abstract record HistoryPlan
 {
@@ -212,7 +212,7 @@ public sealed record RewordCommitPlan(
     public override string DisplaySummary =>
         $"Draft plan · reword commit {Shorten(CommitId)} · subject: {Subject} · " +
         $"body: {(string.IsNullOrEmpty(Body) ? "empty" : $"{Body.Length} characters")} · " +
-        "execution is not implemented yet.";
+        "supported for clean linear local apply.";
 }
 
 public sealed record EditCommitMetadataPlan(
@@ -223,7 +223,7 @@ public sealed record EditCommitMetadataPlan(
 
     public override string DisplaySummary =>
         $"Draft plan · edit metadata for {Shorten(CommitId)} · {Metadata.DisplaySummary} · " +
-        "execution is not implemented yet.";
+        "supported for clean linear local apply.";
 }
 
 public sealed record SquashRangePlan(
@@ -233,5 +233,5 @@ public sealed record SquashRangePlan(
     public override string Operation => "Squash selected range";
 
     public override string DisplaySummary =>
-        $"Draft plan · squash {CommitIds.Count} selected commit{(CommitIds.Count == 1 ? string.Empty : "s")} into {Shorten(TargetCommitId)} · execution is not implemented yet.";
+        $"Draft plan · squash {CommitIds.Count} selected commit{(CommitIds.Count == 1 ? string.Empty : "s")} into {Shorten(TargetCommitId)} · preview-only for now.";
 }

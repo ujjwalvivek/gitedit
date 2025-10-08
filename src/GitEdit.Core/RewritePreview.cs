@@ -21,7 +21,7 @@ public sealed record RewritePreview(
 
     public string DisplayStatus =>
         CanProceed
-            ? "Preview is structurally valid for the future executor."
+            ? "Preview is structurally valid for supported local linear apply."
             : $"Preview blocked: {Blockers[0]}";
 
     public string DisplayRange =>
@@ -120,16 +120,17 @@ public static class RewritePreviewBuilder
                 rewriteCommits,
                 selectedCommits,
                 blockers);
+            blockers.Add("Squash application is deferred until its message policy and executor are implemented.");
         }
 
         if (snapshot.HistoryIsTruncated)
         {
-            warnings.Add("The initial history window is truncated outside or below this path; the executor must re-check the repository before mutation.");
+            warnings.Add("The initial history window is truncated outside or below this path; local apply still re-checks the current tip and work tree before mutation.");
         }
 
         if (snapshot.HeadState == "Detached HEAD")
         {
-            warnings.Add("HEAD is detached; a future executor must preserve the detached state explicitly.");
+            warnings.Add("HEAD is detached; local apply updates detached HEAD directly and does not move a branch.");
         }
 
         var namedRefs = rewriteCommits

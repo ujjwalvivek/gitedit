@@ -6,6 +6,8 @@ namespace GitEdit;
 
 public partial class RewritePreviewWindow : Window
 {
+    private bool _applyConfirmationRequested;
+
     public RewritePreviewWindow()
     {
         InitializeComponent();
@@ -40,14 +42,33 @@ public partial class RewritePreviewWindow : Window
             Environment.NewLine,
             preview.Warnings.Select(warning => $"• {warning}"));
 
+        _applyConfirmationRequested = false;
+        ApplyButton.IsEnabled = preview.CanProceed;
+        ApplyButton.Content = preview.CanProceed
+            ? "Apply locally..."
+            : "Apply unavailable";
         FooterText.Text = preview.CanProceed
             ? "Informational preview only. No Git command was started."
             : "Preview is blocked. No Git command was started.";
     }
 
+    private void Apply_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (!_applyConfirmationRequested)
+        {
+            _applyConfirmationRequested = true;
+            ApplyButton.Content = "Confirm local apply";
+            StatusText.Text = "This will rewrite local commit IDs and move the current local HEAD. Click Confirm local apply to continue, or Close to leave the repository unchanged.";
+            FooterText.Text = "No Git command has started. Confirmation is required.";
+            return;
+        }
+
+        Close(true);
+    }
+
     private void Close_OnClick(object? sender, RoutedEventArgs e)
     {
-        Close();
+        Close(false);
     }
 
     private static string Shorten(string id) =>

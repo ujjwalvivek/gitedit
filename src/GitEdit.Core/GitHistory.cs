@@ -6,8 +6,10 @@ public sealed record CommitSnapshot(
     string Id,
     string ShortId,
     IReadOnlyList<string> ParentIds,
+    string TreeId,
     string Subject,
     string Body,
+    string Message,
     string AuthorName,
     string AuthorEmail,
     DateTimeOffset AuthorDate,
@@ -47,7 +49,7 @@ public sealed record RepositoryRef(
 
 internal static class GitHistoryParser
 {
-    private const int CommitFieldCount = 11;
+    private const int CommitFieldCount = 12;
     private const int RefFieldCount = 5;
 
     public static IReadOnlyList<CommitSnapshot> ParseCommits(
@@ -75,9 +77,10 @@ internal static class GitHistoryParser
             var parentIds = fields[1]
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .ToArray();
+            var treeId = fields[2].Trim();
 
             if (!DateTimeOffset.TryParse(
-                    fields[4].Trim(),
+                    fields[5].Trim(),
                     CultureInfo.InvariantCulture,
                     DateTimeStyles.RoundtripKind,
                     out var authorDate))
@@ -86,7 +89,7 @@ internal static class GitHistoryParser
             }
 
             if (!DateTimeOffset.TryParse(
-                    fields[7].Trim(),
+                    fields[8].Trim(),
                     CultureInfo.InvariantCulture,
                     DateTimeStyles.RoundtripKind,
                     out var committerDate))
@@ -102,13 +105,15 @@ internal static class GitHistoryParser
                 id,
                 id.Length <= 12 ? id : id[..12],
                 parentIds,
-                fields[8].TrimEnd('\r', '\n'),
+                treeId,
                 fields[9].TrimEnd('\r', '\n'),
-                fields[2],
+                fields[10].TrimEnd('\r', '\n'),
+                fields[11].TrimEnd('\r', '\n'),
                 fields[3],
+                fields[4],
                 authorDate,
-                fields[5],
                 fields[6],
+                fields[7],
                 committerDate,
                 refNames));
         }
