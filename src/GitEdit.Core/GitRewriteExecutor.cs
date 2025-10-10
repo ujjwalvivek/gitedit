@@ -46,10 +46,10 @@ public sealed class GitRewriteExecutor
                 oldHeadId: snapshot.HeadCommitId);
         }
 
-        if (plan is not RewordCommitPlan && plan is not EditCommitMetadataPlan)
+        if (plan is not EditCommitPlan)
         {
             return RewriteExecutionResult.Failure(
-                "This operation is currently preview-only; local apply supports only linear reword and metadata plans.",
+                "This operation is currently preview-only; local apply supports only linear combined commit edits.",
                 oldHeadId: snapshot.HeadCommitId);
         }
 
@@ -224,15 +224,10 @@ public sealed class GitRewriteExecutor
         CommitSnapshot commit,
         HistoryPlan plan)
     {
-        if (commit.Id == plan switch
-            {
-                RewordCommitPlan reword => reword.CommitId,
-                EditCommitMetadataPlan metadata => metadata.CommitId,
-                _ => string.Empty
-            } &&
-            plan is EditCommitMetadataPlan metadataPlan)
+        if (plan is EditCommitPlan editPlan &&
+            string.Equals(commit.Id, editPlan.CommitId, StringComparison.Ordinal))
         {
-            return metadataPlan.Metadata;
+            return editPlan.Metadata;
         }
 
         return new CommitMetadataDraft(
@@ -248,12 +243,12 @@ public sealed class GitRewriteExecutor
         CommitSnapshot commit,
         HistoryPlan plan)
     {
-        if (plan is RewordCommitPlan reword &&
-            string.Equals(commit.Id, reword.CommitId, StringComparison.Ordinal))
+        if (plan is EditCommitPlan editPlan &&
+            string.Equals(commit.Id, editPlan.CommitId, StringComparison.Ordinal))
         {
-            return string.IsNullOrEmpty(reword.Body)
-                ? reword.Subject
-                : $"{reword.Subject}\n\n{reword.Body}";
+            return string.IsNullOrEmpty(editPlan.Body)
+                ? editPlan.Subject
+                : $"{editPlan.Subject}\n\n{editPlan.Body}";
         }
 
         return commit.Message;

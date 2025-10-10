@@ -202,27 +202,17 @@ public abstract record HistoryPlan
         id.Length <= 12 ? id : id[..12];
 }
 
-public sealed record RewordCommitPlan(
+public sealed record EditCommitPlan(
     string CommitId,
     string Subject,
-    string Body) : HistoryPlan
-{
-    public override string Operation => "Reword commit";
-
-    public override string DisplaySummary =>
-        $"Draft plan · reword commit {Shorten(CommitId)} · subject: {Subject} · " +
-        $"body: {(string.IsNullOrEmpty(Body) ? "empty" : $"{Body.Length} characters")} · " +
-        "supported for clean linear local apply.";
-}
-
-public sealed record EditCommitMetadataPlan(
-    string CommitId,
+    string Body,
     CommitMetadataDraft Metadata) : HistoryPlan
 {
-    public override string Operation => "Edit commit metadata";
+    public override string Operation => "Edit commit";
 
     public override string DisplaySummary =>
-        $"Draft plan · edit metadata for {Shorten(CommitId)} · {Metadata.DisplaySummary} · " +
+        $"Draft plan · edit commit {Shorten(CommitId)} · subject: {Subject} · " +
+        $"body: {(string.IsNullOrEmpty(Body) ? "empty" : $"{Body.Length} characters")} · {Metadata.DisplaySummary} · " +
         "supported for clean linear local apply.";
 }
 

@@ -238,11 +238,8 @@ public partial class MainWindow : Window
 
         switch (menuItem.Tag as string)
         {
-            case "reword":
-                await OpenEditDialogAsync(_contextCommit, CommitEditMode.Reword);
-                break;
-            case "metadata":
-                await OpenEditDialogAsync(_contextCommit, CommitEditMode.Metadata);
+            case "edit":
+                await OpenEditDialogAsync(_contextCommit);
                 break;
             case "squash":
                 var plan = CreateSquashPlan();
@@ -255,14 +252,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task OpenEditDialogAsync(CommitSnapshot commit, CommitEditMode mode)
+    private async Task OpenEditDialogAsync(CommitSnapshot commit)
     {
-        var dialog = new CommitEditWindow(commit, mode);
+        var dialog = new CommitEditWindow(commit);
         var plan = await dialog.ShowDialog<HistoryPlan?>(this);
 
         if (plan is null)
         {
-            SetActivity($"{mode} draft cancelled. No Git mutation was started.");
+            SetActivity("Edit commit draft cancelled. No Git mutation was started.");
             return;
         }
 

@@ -4,9 +4,9 @@
     x:Class="GitEdit.CommitEditWindow"
     Title="Edit commit"
     Width="720"
-    Height="700"
+    Height="900"
     MinWidth="560"
-    MinHeight="520">
+    MinHeight="700">
   <Grid Background="#101318" RowDefinitions="Auto,Auto,*,Auto" Margin="24">
     <StackPanel Grid.Row="0" Spacing="4">
       <TextBlock x:Name="DialogTitleText" Text="Edit commit" FontSize="24" FontWeight="SemiBold" Foreground="#F3F4F6" />
@@ -22,7 +22,7 @@
 
     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="16">
-        <StackPanel x:Name="MessageEditorPanel" Spacing="8">
+        <StackPanel Spacing="8">
           <TextBlock Text="Subject" Foreground="#D8DEE9" FontWeight="SemiBold" />
           <TextBox x:Name="SubjectTextBox" PlaceholderText="One-line commit subject" />
           <TextBlock Text="Body and trailers" Foreground="#D8DEE9" FontWeight="SemiBold" />
@@ -35,24 +35,29 @@
               PlaceholderText="Optional multiline body" />
         </StackPanel>
 
-        <StackPanel x:Name="MetadataEditorPanel" IsVisible="False" Spacing="14">
+        <StackPanel Spacing="14">
           <Border Padding="14" Background="#202936" CornerRadius="8">
             <StackPanel Spacing="10">
               <TextBlock Text="Author" Foreground="#F3F4F6" FontWeight="SemiBold" />
               <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
                 <StackPanel Grid.Row="0" Grid.Column="0" Spacing="4">
                   <TextBlock Text="Name" Foreground="#8D9AAF" />
-                  <TextBox x:Name="AuthorNameTextBox" />
+                  <TextBox x:Name="AuthorNameTextBox" TextChanged="AuthorField_OnTextChanged" />
                 </StackPanel>
                 <StackPanel Grid.Row="0" Grid.Column="1" Spacing="4">
                   <TextBlock Text="Email" Foreground="#8D9AAF" />
-                  <TextBox x:Name="AuthorEmailTextBox" />
+                  <TextBox x:Name="AuthorEmailTextBox" TextChanged="AuthorField_OnTextChanged" />
                 </StackPanel>
                 <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="4">
                   <TextBlock Text="Date and timezone" Foreground="#8D9AAF" />
-                  <TextBox x:Name="AuthorDateTextBox" />
+                  <TextBox x:Name="AuthorDateTextBox" TextChanged="AuthorField_OnTextChanged" />
                 </StackPanel>
               </Grid>
+              <CheckBox
+                  x:Name="SameIdentityCheckBox"
+                  Content="Committer is the same as author"
+                  IsChecked="True"
+                  IsCheckedChanged="SameIdentity_OnChanged" />
             </StackPanel>
           </Border>
 
@@ -62,22 +67,22 @@
               <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
                 <StackPanel Grid.Row="0" Grid.Column="0" Spacing="4">
                   <TextBlock Text="Name" Foreground="#8D9AAF" />
-                  <TextBox x:Name="CommitterNameTextBox" />
+                  <TextBox x:Name="CommitterNameTextBox" IsEnabled="False" />
                 </StackPanel>
                 <StackPanel Grid.Row="0" Grid.Column="1" Spacing="4">
                   <TextBlock Text="Email" Foreground="#8D9AAF" />
-                  <TextBox x:Name="CommitterEmailTextBox" />
+                  <TextBox x:Name="CommitterEmailTextBox" IsEnabled="False" />
                 </StackPanel>
                 <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="4">
                   <TextBlock Text="Date and timezone" Foreground="#8D9AAF" />
-                  <TextBox x:Name="CommitterDateTextBox" />
+                  <TextBox x:Name="CommitterDateTextBox" IsEnabled="False" />
                 </StackPanel>
               </Grid>
             </StackPanel>
           </Border>
 
           <TextBlock
-              Text="Author describes the original creator. Committer describes who created the current commit object. Both timestamps keep their explicit timezone offset."
+              Text="Author describes the original creator. Committer describes who created the current commit object. When linked, all committer fields mirror the author; uncheck to edit the committer independently. Dates keep their explicit timezone offsets."
               TextWrapping="Wrap"
               Foreground="#8D9AAF" />
         </StackPanel>
@@ -92,7 +97,7 @@
           TextWrapping="Wrap"
           Foreground="#F4A6A6" />
       <Button Grid.Column="1" Content="Cancel" Padding="16,9" Margin="0,0,8,0" Click="Cancel_OnClick" />
-      <Button Grid.Column="2" x:Name="CreatePlanButton" Content="Create draft plan" Padding="16,9" Click="CreatePlan_OnClick" />
+      <Button Grid.Column="2" x:Name="CreatePlanButton" Content="Create edit plan" Padding="16,9" Click="CreatePlan_OnClick" />
     </Grid>
   </Grid>
 </Window>

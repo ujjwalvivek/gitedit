@@ -161,8 +161,7 @@ public static class RewritePreviewBuilder
         HistoryPlan plan) =>
         plan switch
         {
-            RewordCommitPlan reword => (reword.CommitId, [reword.CommitId]),
-            EditCommitMetadataPlan metadata => (metadata.CommitId, [metadata.CommitId]),
+            EditCommitPlan edit => (edit.CommitId, [edit.CommitId]),
             SquashRangePlan squash => (squash.TargetCommitId, squash.CommitIds),
             _ => throw new ArgumentOutOfRangeException(nameof(plan), plan, "Unknown history plan.")
         };

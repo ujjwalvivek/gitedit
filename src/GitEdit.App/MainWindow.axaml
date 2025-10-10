@@ -83,8 +83,7 @@
                       <ContextMenu
                           Tag="{Binding}"
                           Opened="CommitContextMenu_OnOpened">
-                        <MenuItem Header="Reword commit..." Tag="reword" Click="CommitAction_OnClick" />
-                        <MenuItem Header="Edit metadata..." Tag="metadata" Click="CommitAction_OnClick" />
+                        <MenuItem Header="Edit commit..." Tag="edit" Click="CommitAction_OnClick" />
                         <Separator />
                         <MenuItem Header="Squash selected range" Tag="squash" Click="CommitAction_OnClick" />
                       </ContextMenu>
@@ -135,7 +134,7 @@
           <Border Padding="16" Background="#202936" CornerRadius="8">
             <StackPanel Spacing="6">
               <TextBlock Text="Read model boundary" Foreground="#D8DEE9" FontWeight="SemiBold" />
-              <TextBlock Text="GitEdit reads structured output from the local Git CLI. Drafts and previews are non-mutating; explicit local apply currently supports clean linear reword and metadata plans, with a recovery ref. Squash, merge, abort, and origin actions remain constrained." TextWrapping="Wrap" Foreground="#8D9AAF" />
+              <TextBlock Text="GitEdit reads structured output from the local Git CLI. Drafts and previews are non-mutating; explicit local apply currently supports clean linear combined commit edits, with a recovery ref. Squash, merge, abort, and origin actions remain constrained." TextWrapping="Wrap" Foreground="#8D9AAF" />
             </StackPanel>
           </Border>
         </StackPanel>
