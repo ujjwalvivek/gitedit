@@ -23,6 +23,13 @@ public sealed record CommitSnapshot(
 
     public string DisplayRefNames => string.Join("  ", RefNames);
 
+    public string DisplayDate =>
+        AuthorDate.ToLocalTime().ToString("dd MMM yyyy HH:mm");
+
+    public string DisplayAuthorName => AuthorName;
+
+    public bool IsMerge => ParentIds.Count > 1;
+
     public string DisplayAuthor =>
         $"{AuthorName} <{AuthorEmail}> · {AuthorDate.ToLocalTime():yyyy-MM-dd HH:mm zzz}";
 

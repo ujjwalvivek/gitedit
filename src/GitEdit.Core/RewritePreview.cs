@@ -1,5 +1,28 @@
 namespace GitEdit.Core;
 
+public sealed record EditCommitPreview(
+    string CurrentSubject,
+    string CurrentBody,
+    string DraftSubject,
+    string DraftBody,
+    CommitMetadataDraft CurrentMetadata,
+    CommitMetadataDraft DraftMetadata)
+{
+    public bool MessageChanged =>
+        !string.Equals(CurrentSubject, DraftSubject, StringComparison.Ordinal) ||
+        !string.Equals(CurrentBody, DraftBody, StringComparison.Ordinal);
+
+    public bool MetadataChanged =>
+        !string.Equals(CurrentMetadata.AuthorName, DraftMetadata.AuthorName, StringComparison.Ordinal) ||
+        !string.Equals(CurrentMetadata.AuthorEmail, DraftMetadata.AuthorEmail, StringComparison.Ordinal) ||
+        !string.Equals(CommitEditRules.FormatDate(CurrentMetadata.AuthorDate), CommitEditRules.FormatDate(DraftMetadata.AuthorDate), StringComparison.Ordinal) ||
+        !string.Equals(CurrentMetadata.CommitterName, DraftMetadata.CommitterName, StringComparison.Ordinal) ||
+        !string.Equals(CurrentMetadata.CommitterEmail, DraftMetadata.CommitterEmail, StringComparison.Ordinal) ||
+        !string.Equals(CommitEditRules.FormatDate(CurrentMetadata.CommitterDate), CommitEditRules.FormatDate(DraftMetadata.CommitterDate), StringComparison.Ordinal);
+
+    public bool HasChanges => MessageChanged || MetadataChanged;
+}
+
 public sealed record RewritePreview(
     string Operation,
     string TargetCommitId,
@@ -9,6 +32,8 @@ public sealed record RewritePreview(
     IReadOnlyList<string> Blockers,
     IReadOnlyList<string> Warnings)
 {
+    public EditCommitPreview? Edit { get; init; }
+
     public bool CanProceed => Blockers.Count == 0;
 
     public string TargetShortId => Shorten(TargetCommitId);
@@ -135,19 +160,21 @@ public static class RewritePreviewBuilder
 
         var namedRefs = rewriteCommits
             .SelectMany(commit => commit.RefNames)
-            .Where(name => !string.Equals(name, "HEAD", StringComparison.Ordinal))
+            .Where(name =>
+                !string.Equals(name, "HEAD", StringComparison.Ordinal) &&
+                !string.Equals(name, snapshot.BranchName, StringComparison.Ordinal))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
         if (namedRefs.Length > 0)
         {
-            warnings.Add($"Named refs point into the rewrite path: {string.Join(", ", namedRefs)}.");
+            warnings.Add($"Other named refs point into the rewrite path: {string.Join(", ", namedRefs)}.");
         }
 
         var baseCommitId = targetCommit.ParentIds.Count == 1
             ? targetCommit.ParentIds[0]
             : null;
 
-        return new RewritePreview(
+        var preview = new RewritePreview(
             plan.Operation,
             targetId,
             baseCommitId,
@@ -155,6 +182,28 @@ public static class RewritePreviewBuilder
             rewriteCommits,
             blockers,
             warnings);
+
+        if (plan is EditCommitPlan editPlan)
+        {
+            preview = preview with
+            {
+                Edit = new EditCommitPreview(
+                    targetCommit.Subject,
+                    targetCommit.Body,
+                    editPlan.Subject,
+                    editPlan.Body,
+                    new CommitMetadataDraft(
+                        targetCommit.AuthorName,
+                        targetCommit.AuthorEmail,
+                        targetCommit.AuthorDate,
+                        targetCommit.CommitterName,
+                        targetCommit.CommitterEmail,
+                        targetCommit.CommitterDate),
+                    editPlan.Metadata)
+            };
+        }
+
+        return preview;
     }
 
     private static (string TargetId, IReadOnlyList<string> SelectedIds) GetTargets(

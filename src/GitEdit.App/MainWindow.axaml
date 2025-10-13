@@ -2,143 +2,434 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:core="using:GitEdit.Core"
+    xmlns:app="using:GitEdit"
     x:Class="GitEdit.MainWindow"
     Title="GitEdit"
-    Width="1120"
+    Width="1280"
     Height="760"
-    MinWidth="820"
-    MinHeight="520">
-  <Grid RowDefinitions="Auto,*" Background="#101318">
-    <Border Grid.Row="0" Padding="28,22" Background="#171C24">
-      <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Spacing="4">
-          <TextBlock Text="GitEdit" FontSize="28" FontWeight="SemiBold" Foreground="#F3F4F6" />
-          <TextBlock Text="Local Git history editing, made explicit." Foreground="#AAB4C3" />
+    MinWidth="960"
+    MinHeight="560"
+    Background="#0E0E0E"
+    WindowDecorations="None"
+    ExtendClientAreaToDecorationsHint="True"
+    ExtendClientAreaTitleBarHeightHint="26">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border
+              Background="{TemplateBinding Background}"
+              BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{TemplateBinding BorderThickness}"
+              Padding="{TemplateBinding Padding}">
+            <ContentPresenter
+                Content="{TemplateBinding Content}"
+                ContentTemplate="{TemplateBinding ContentTemplate}"
+                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.chrome-button">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#A6A6A6" />
+      <Setter Property="Padding" Value="5,0" />
+      <Setter Property="MinWidth" Value="30" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+    <Style Selector="Button.chrome-button:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#DF4B6D" />
+    </Style>
+    <Style Selector="Button.chrome-close:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#DF4B6D" />
+    </Style>
+    <Style Selector="Button.window-control">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#D8D8D8" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Width" Value="30" />
+      <Setter Property="MinWidth" Value="30" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.window-control:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#DF4B6D" />
+    </Style>
+    <Style Selector="Button.window-control.window-close:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#DF4B6D" />
+    </Style>
+    <Style Selector="Border.repo-tag">
+      <Setter Property="Background" Value="#151515" />
+      <Setter Property="BorderBrush" Value="#2A2A2A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="6,2" />
+    </Style>
+    <Style Selector="Button.toolbar-button">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#E6E6E6" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Button.toolbar-button:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#DF4B6D" />
+    </Style>
+    <Style Selector="Button.inline-action-button">
+      <Setter Property="Background" Value="#171717" />
+      <Setter Property="BorderBrush" Value="#3A3A3A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#C9C9C9" />
+      <Setter Property="Padding" Value="7,2" />
+      <Setter Property="MinHeight" Value="23" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.inline-action-button:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="#DF4B6D" />
+      <Setter Property="Foreground" Value="#DF4B6D" />
+    </Style>
+    <Style Selector="Button.icon-button">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#C5C5C5" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Width" Value="26" />
+      <Setter Property="MinWidth" Value="26" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.icon-button:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#DF4B6D" />
+    </Style>
+    <Style Selector="Button.icon-button:pointerover PathIcon">
+      <Setter Property="Foreground" Value="#DF4B6D" />
+    </Style>
+    <Style Selector="Button.window-control:pointerover PathIcon">
+      <Setter Property="Foreground" Value="#DF4B6D" />
+    </Style>
+    <Style Selector="PathIcon.toolbar-icon">
+      <Setter Property="Foreground" Value="#C5C5C5" />
+    </Style>
+    <Style Selector="Button.icon-button:pointerover PathIcon.toolbar-icon">
+      <Setter Property="Foreground" Value="#DF4B6D" />
+    </Style>
+    <Style Selector="TextBox.inline-editor">
+      <Setter Property="Background" Value="#111111" />
+      <Setter Property="BorderBrush" Value="#343434" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#E4E4E4" />
+      <Setter Property="Padding" Value="5,2" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBox.inline-editor:focus">
+      <Setter Property="BorderBrush" Value="#DF4B6D" />
+    </Style>
+    <Style Selector="Button.accent-button">
+      <Setter Property="Background" Value="#DF4B6D" />
+      <Setter Property="BorderBrush" Value="#DF4B6D" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#0E0E0E" />
+      <Setter Property="Padding" Value="10,4" />
+    </Style>
+    <Style Selector="Button.accent-button:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="#DF4B6D" />
+      <Setter Property="Foreground" Value="#DF4B6D" />
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover">
+      <Setter Property="Background" Value="#292929" />
+    </Style>
+    <Style Selector="ListBoxItem:selected">
+      <Setter Property="Background" Value="#353535" />
+    </Style>
+    <Style Selector="ListBoxItem:selected:pointerover">
+      <Setter Property="Background" Value="#3D3D3D" />
+    </Style>
+  </Window.Styles>
+
+  <Border Background="#0E0E0E" BorderBrush="#2A2A2A" BorderThickness="1">
+  <Grid Background="#0E0E0E" RowDefinitions="26,*">
+    <Border Grid.Row="0" Background="#151515" BorderBrush="#2A2A2A" BorderThickness="0,0,0,1" PointerPressed="TitleBar_OnPointerPressed">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center" Margin="7,0,0,0">
+          <TextBlock Text="GitEdit" FontSize="12" Foreground="#E6E6E6" FontWeight="SemiBold" />
+          <TextBlock Text="LOCAL HISTORY" FontSize="9" Foreground="#777777" VerticalAlignment="Center" />
         </StackPanel>
-        <Button
-            x:Name="OpenRepositoryButton"
-            Grid.Column="1"
-            Padding="18,10"
-            Content="Open repository"
-            Click="OpenRepository_OnClick" />
+        <Border Grid.Column="2" Background="Transparent" BorderBrush="Transparent" BorderThickness="0">
+          <StackPanel Orientation="Horizontal">
+          <Button x:Name="OpenRepositoryButton" Classes="icon-button" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" ToolTip.Tip="Open repository" Click="OpenRepository_OnClick">
+            <PathIcon Classes="toolbar-icon" Data="M2,5H8L10,7H22V19H2V5Z" Width="10" Height="10" />
+          </Button>
+          <Button x:Name="RefreshRepositoryButton" Classes="icon-button" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" ToolTip.Tip="Refresh repository" IsEnabled="False" Click="RefreshRepository_OnClick">
+            <PathIcon Classes="toolbar-icon" Data="M17.65,6.35C16.2,4.9 14.21,4 12,4C7.58,4 4,7.58 4,12C4,16.42 7.58,20 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.82,16.33 14.61,18 12,18C8.69,18 6,15.31 6,12C6,8.69 8.69,6 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z" Width="10" Height="10" />
+          </Button>
+          <Border Width="1" Height="16" Background="#343434" VerticalAlignment="Center" Margin="3,0" />
+          <Button Classes="chrome-button window-control" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Content="—" Click="ChromeMinimize_OnClick" />
+          <Button x:Name="MaximizeButton" Classes="chrome-button window-control" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Content="□" Click="ChromeMaximize_OnClick" />
+          <Button Classes="chrome-button window-control window-close" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Content="×" Click="ChromeClose_OnClick" />
+          </StackPanel>
+        </Border>
       </Grid>
     </Border>
 
-    <Grid Grid.Row="1" Margin="28" RowDefinitions="Auto,*" ColumnDefinitions="2*,3*">
-      <Border Grid.Row="0" Grid.ColumnSpan="2" Padding="18" Margin="0,0,0,20" Background="#1C2430" CornerRadius="10">
-        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
-          <TextBlock Grid.Row="0" Grid.Column="0" Text="Repository" Foreground="#8D9AAF" Margin="0,0,18,8" />
-          <TextBlock x:Name="RepositoryPathText" Grid.Row="0" Grid.Column="1" Text="No repository opened" Foreground="#F3F4F6" TextTrimming="CharacterEllipsis" />
-          <TextBlock Grid.Row="1" Grid.Column="0" Text="Kind" Foreground="#8D9AAF" Margin="0,0,18,8" />
-          <TextBlock x:Name="RepositoryKindText" Grid.Row="1" Grid.Column="1" Text="—" Foreground="#D8DEE9" />
-          <TextBlock Grid.Row="2" Grid.Column="0" Text="Branch" Foreground="#8D9AAF" Margin="0,0,18,8" />
-          <TextBlock x:Name="BranchText" Grid.Row="2" Grid.Column="1" Text="—" Foreground="#D8DEE9" />
-          <TextBlock Grid.Row="3" Grid.Column="0" Text="HEAD" Foreground="#8D9AAF" Margin="0,0,18,8" />
-          <TextBlock x:Name="HeadStateText" Grid.Row="3" Grid.Column="1" Text="—" Foreground="#D8DEE9" />
-          <TextBlock Grid.Row="4" Grid.Column="0" Text="Working tree" Foreground="#8D9AAF" />
-          <TextBlock x:Name="RepositoryStatusText" Grid.Row="4" Grid.Column="1" Text="Waiting for a local repository" Foreground="#D8DEE9" />
-        </Grid>
-      </Border>
+    <Grid Grid.Row="1" ColumnDefinitions="*,330" Background="#0E0E0E">
+      <Border Grid.Column="0" Background="#0E0E0E" BorderBrush="#2A2A2A" BorderThickness="0,0,1,0">
+        <Grid RowDefinitions="26,*">
+          <Border Grid.Row="0" Background="#151515" BorderBrush="#2A2A2A" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="64,*,150,124,76">
+              <Grid Grid.Column="0" ColumnDefinitions="Auto,*" VerticalAlignment="Center" Margin="8,0,4,0">
+                <TextBlock Text="Graph" FontSize="10" Foreground="#777777" />
+                <TextBlock x:Name="HistorySummaryText" Grid.Column="1" Text="—" FontSize="10" Foreground="#666666" TextTrimming="CharacterEllipsis" Margin="5,0,0,0" />
+              </Grid>
+              <TextBlock Grid.Column="1" Text="Description" FontSize="10" Foreground="#777777" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Text="Date" FontSize="10" Foreground="#777777" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="3" Text="Author" FontSize="10" Foreground="#777777" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="4" Text="Commit" FontSize="10" Foreground="#777777" VerticalAlignment="Center" />
+            </Grid>
+          </Border>
 
-      <Border Grid.Row="1" Grid.Column="0" Padding="20" Margin="0,0,10,0" Background="#171C24" CornerRadius="10">
-        <Grid RowDefinitions="Auto,Auto,*">
-          <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto">
-            <TextBlock Text="Commit graph" FontSize="18" FontWeight="SemiBold" Foreground="#F3F4F6" />
-            <TextBlock x:Name="HistorySummaryText" Grid.Column="1" Margin="18,0,14,0" Text="No history loaded" Foreground="#8D9AAF" VerticalAlignment="Center" />
-            <TextBlock x:Name="SelectionSummaryText" Grid.Column="2" Text="No commit selected" Foreground="#8BD5CA" VerticalAlignment="Center" />
-          </Grid>
-          <TextBlock Grid.Row="1" Margin="0,8,0,14" Text="Select one commit or a range. Right-click drafts a qualified action; Preview inspects its target and range while Git history remains unchanged." TextWrapping="Wrap" Foreground="#AAB4C3" />
-          <Grid Grid.Row="2">
+          <Grid Grid.Row="1">
             <ListBox
                 x:Name="CommitList"
                 SelectionMode="Multiple"
                 SelectionChanged="CommitList_OnSelectionChanged"
                 Background="Transparent"
-                BorderThickness="0">
-              <ListBox.Styles>
-                <Style Selector="ListBoxItem">
-                  <Setter Property="Padding" Value="0" />
-                  <Setter Property="Margin" Value="0,0,0,8" />
-                  <Setter Property="Background" Value="#202936" />
-                  <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                </Style>
-                <Style Selector="ListBoxItem:pointerover">
-                  <Setter Property="Background" Value="#2B3A4B" />
-                </Style>
-                <Style Selector="ListBoxItem:selected">
-                  <Setter Property="Background" Value="#35506B" />
-                </Style>
-                <Style Selector="ListBoxItem:selected:pointerover">
-                  <Setter Property="Background" Value="#42627C" />
-                </Style>
-              </ListBox.Styles>
+                BorderThickness="0"
+                ScrollViewer.HorizontalScrollBarVisibility="Disabled">
               <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="core:CommitSnapshot">
-                  <Border
-                      Padding="12"
-                      Background="Transparent"
-                      CornerRadius="8"
-                      PointerPressed="CommitRow_OnPointerPressed">
+                <DataTemplate x:DataType="app:CommitRowState">
+                  <Border BorderBrush="#2B2B2B" BorderThickness="0,0,0,1" PointerPressed="CommitRow_OnPointerPressed">
+                    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" VerticalAlignment="Stretch">
+                      <Grid Grid.Row="0" IsVisible="{Binding IsDisplayMode}" ColumnDefinitions="64,*,150,124,76" MinHeight="31">
+                        <Grid Grid.Column="0" Width="64">
+                          <Border Width="2" Background="#6B263B" HorizontalAlignment="Center" VerticalAlignment="Stretch" Margin="0,-2,0,-2" />
+                          <Border IsVisible="{Binding Commit.IsMerge}" Width="16" Height="2" Background="#DF4B6D" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                          <Ellipse Width="8" Height="8" Fill="#DF4B6D" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Grid.Column="1" Text="{Binding Commit.DisplaySubject}" Foreground="#D8D8D8" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0,10,0" />
+                        <TextBlock Grid.Column="2" Text="{Binding Commit.DisplayDate}" Foreground="#A7A7A7" FontSize="11" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="{Binding Commit.DisplayAuthorName}" Foreground="#A7A7A7" FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="4" Text="{Binding Commit.ShortId}" Foreground="#DF4B6D" FontFamily="Consolas" FontSize="11" VerticalAlignment="Center" />
+                      </Grid>
+
+                      <Grid Grid.Row="0" IsVisible="{Binding IsEditing}" ColumnDefinitions="64,*,150,124,76" Margin="0,3,0,2">
+                        <Grid Grid.Column="0" Width="64">
+                          <Border Width="2" Background="#6B263B" HorizontalAlignment="Center" VerticalAlignment="Stretch" Margin="0,-2,0,-2" />
+                          <Ellipse Width="8" Height="8" Fill="#DF4B6D" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBox Grid.Column="1" HorizontalAlignment="Stretch" Classes="inline-editor" Text="{Binding DraftSubject, Mode=TwoWay}" PlaceholderText="commit subject" />
+                        <TextBox Grid.Column="2" HorizontalAlignment="Stretch" Classes="inline-editor" Text="{Binding DraftAuthorDate, Mode=TwoWay}" PlaceholderText="author date + time" />
+                        <TextBox Grid.Column="3" HorizontalAlignment="Stretch" Classes="inline-editor" Text="{Binding DraftAuthorName, Mode=TwoWay}" PlaceholderText="author name" />
+                        <Button Grid.Column="4" HorizontalAlignment="Stretch" Classes="accent-button" Content="{Binding SubmitButtonText}" Tag="{Binding}" IsEnabled="{Binding IsSubmitEnabled}" Padding="4,2" Click="InlineEditSubmit_OnClick" />
+                      </Grid>
+
+                      <Grid Grid.Row="1" IsVisible="{Binding IsEditing}" ColumnDefinitions="64,*,150,124,76" Margin="0,0,0,2">
+                        <Grid Grid.Column="0" Width="64">
+                          <Border Width="2" Background="#6B263B" HorizontalAlignment="Center" VerticalAlignment="Stretch" Margin="0,-2,0,-2" />
+                        </Grid>
+                        <TextBox Grid.Column="1" Grid.ColumnSpan="4" HorizontalAlignment="Stretch" Classes="inline-editor" Text="{Binding DraftBody, Mode=TwoWay}" MinHeight="34" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" PlaceholderText="body and trailers (optional)" />
+                      </Grid>
+
+                      <Grid Grid.Row="2" IsVisible="{Binding IsMetadataExpanded}" ColumnDefinitions="64,*,*,*" Margin="0,0,0,2">
+                        <Grid Grid.Column="0" Width="64">
+                          <Border Width="2" Background="#6B263B" HorizontalAlignment="Center" VerticalAlignment="Stretch" Margin="0,-2,0,-2" />
+                        </Grid>
+                        <TextBox Grid.Column="1" HorizontalAlignment="Stretch" Classes="inline-editor" Text="{Binding DraftAuthorEmail, Mode=TwoWay}" PlaceholderText="author email" Margin="0,0,4,0" />
+                        <TextBox Grid.Column="2" HorizontalAlignment="Stretch" Classes="inline-editor" Text="{Binding DraftCommitterName, Mode=TwoWay}" IsEnabled="{Binding CommitterFieldsEnabled}" PlaceholderText="committer name" Margin="0,0,4,0" />
+                        <TextBox Grid.Column="3" HorizontalAlignment="Stretch" Classes="inline-editor" Text="{Binding DraftCommitterEmail, Mode=TwoWay}" IsEnabled="{Binding CommitterFieldsEnabled}" PlaceholderText="committer email" />
+                      </Grid>
+
+                      <Grid Grid.Row="3" IsVisible="{Binding IsMetadataExpanded}" ColumnDefinitions="64,*,*,*" Margin="0,0,0,2">
+                        <Grid Grid.Column="0" Width="64">
+                          <Border Width="2" Background="#6B263B" HorizontalAlignment="Center" VerticalAlignment="Stretch" Margin="0,-2,0,-2" />
+                        </Grid>
+                        <TextBlock Grid.Column="1" Text="committer date + time" FontSize="11" Foreground="#777777" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="2" HorizontalAlignment="Stretch" Classes="inline-editor" Text="{Binding DraftCommitterDate, Mode=TwoWay}" IsEnabled="{Binding CommitterFieldsEnabled}" PlaceholderText="committer date + time" Margin="0,0,4,0" />
+                        <CheckBox Grid.Column="3" Content="same as author" IsChecked="{Binding CommitterLinked, Mode=TwoWay}" Foreground="#B7C6C8" VerticalAlignment="Center" />
+                      </Grid>
+
+                      <Grid Grid.Row="4" IsVisible="{Binding IsEditing}" ColumnDefinitions="64,*,Auto,Auto,78" Margin="0,0,0,3">
+                        <Grid Grid.Column="0" Width="64">
+                          <Border Width="2" Background="#6B263B" HorizontalAlignment="Center" VerticalAlignment="Stretch" Margin="0,-2,0,-2" />
+                        </Grid>
+                        <TextBlock Grid.Column="1" Text="{Binding InlineError}" TextTrimming="CharacterEllipsis" Foreground="#D58D8D" VerticalAlignment="Center" Margin="4,0,8,0" />
+                        <Button Grid.Column="2" Classes="chrome-button inline-action-button" Content="{Binding MetadataButtonText}" Tag="{Binding}" Click="InlineMetadata_OnClick" />
+                        <Button Grid.Column="4" Classes="chrome-button inline-action-button" Content="Cancel" Tag="{Binding}" Click="InlineEditCancel_OnClick" />
+                      </Grid>
+                    </Grid>
                     <Border.ContextMenu>
-                      <ContextMenu
-                          Tag="{Binding}"
-                          Opened="CommitContextMenu_OnOpened">
+                      <ContextMenu Tag="{Binding}" Opened="CommitContextMenu_OnOpened" Background="#262626" BorderBrush="#555555" BorderThickness="1">
                         <MenuItem Header="Edit commit..." Tag="edit" Click="CommitAction_OnClick" />
                         <Separator />
                         <MenuItem Header="Squash selected range" Tag="squash" Click="CommitAction_OnClick" />
                       </ContextMenu>
                     </Border.ContextMenu>
-                    <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*,Auto">
-                      <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding ShortId}" Foreground="#8BD5CA" FontFamily="Consolas" Margin="0,0,12,0" />
-                      <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DisplaySubject}" Foreground="#F3F4F6" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding DisplayRefNames}" Foreground="#F4C97A" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Margin="0,7,0,0" Text="{Binding DisplayAuthor}" Foreground="#AAB4C3" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Margin="0,4,0,0" Text="{Binding DisplayCommitter}" Foreground="#8D9AAF" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Row="3" Grid.ColumnSpan="3" Margin="0,4,0,0" Text="{Binding DisplayParents}" Foreground="#8D9AAF" FontFamily="Consolas" TextTrimming="CharacterEllipsis" />
-                    </Grid>
                   </Border>
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
-            <TextBlock
-                x:Name="NoHistoryText"
-                Text="Open a local Git repository to load its history."
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                TextWrapping="Wrap"
-                Foreground="#8D9AAF"
-                IsVisible="True" />
+            <TextBlock x:Name="NoHistoryText" Text="Open a local Git repository to load its history." HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#777777" IsVisible="True" />
           </Grid>
         </Grid>
       </Border>
 
-      <Border Grid.Row="1" Grid.Column="1" Padding="20" Margin="10,0,0,0" Background="#171C24" CornerRadius="10">
-        <StackPanel Spacing="14">
-          <TextBlock Text="Activity" FontSize="18" FontWeight="SemiBold" Foreground="#F3F4F6" />
-          <TextBlock x:Name="ActivityText" Text="Local-only mode. No remote operation has been requested." TextWrapping="Wrap" Foreground="#AAB4C3" />
-          <Border Padding="16" Background="#202936" CornerRadius="8">
-            <StackPanel Spacing="6">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="Pending plan" Foreground="#D8DEE9" FontWeight="SemiBold" />
-                <Button
-                    x:Name="PreviewPlanButton"
-                    Grid.Column="1"
-                    Content="Preview"
-                    Padding="12,6"
-                    IsEnabled="False"
-                    Click="PreviewPlan_OnClick" />
+      <Border Grid.Column="1" Background="#111111">
+        <Grid RowDefinitions="Auto,26,26,*">
+          <Border Grid.Row="0" Background="#111111" BorderBrush="#2A2A2A" BorderThickness="0,0,0,1" Padding="7,4">
+            <Grid RowDefinitions="16,Auto">
+              <TextBlock x:Name="RepositoryPathText" Grid.Row="0" FontSize="10" Text="No repository opened" TextTrimming="CharacterEllipsis" Foreground="#A6A6A6" VerticalAlignment="Center" />
+              <Grid Grid.Row="1" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="5" RowSpacing="2">
+                <Border Grid.Row="0" Grid.Column="0" Classes="repo-tag">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="KIND" FontSize="8" Foreground="#666666" VerticalAlignment="Center" />
+                    <TextBlock x:Name="RepositoryKindText" FontSize="10" Text="—" Foreground="#C9C9C9" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="0" Grid.Column="1" Classes="repo-tag">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="BRANCH" FontSize="8" Foreground="#666666" VerticalAlignment="Center" />
+                    <TextBlock x:Name="BranchText" FontSize="10" Text="—" Foreground="#DF4B6D" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="0" Classes="repo-tag">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="HEAD" FontSize="8" Foreground="#666666" VerticalAlignment="Center" />
+                    <TextBlock x:Name="HeadStateText" FontSize="10" Text="—" Foreground="#D2D2D2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="1" Classes="repo-tag">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="TREE" FontSize="8" Foreground="#666666" VerticalAlignment="Center" />
+                    <TextBlock x:Name="RepositoryStatusText" FontSize="10" Text="Waiting" Foreground="#D2D2D2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
               </Grid>
-              <TextBlock x:Name="PendingPlanText" Text="No history action drafted." TextWrapping="Wrap" Foreground="#8D9AAF" />
-            </StackPanel>
+            </Grid>
           </Border>
-          <Border Padding="16" Background="#202936" CornerRadius="8">
-            <StackPanel Spacing="6">
-              <TextBlock Text="Read model boundary" Foreground="#D8DEE9" FontWeight="SemiBold" />
-              <TextBlock Text="GitEdit reads structured output from the local Git CLI. Drafts and previews are non-mutating; explicit local apply currently supports clean linear combined commit edits, with a recovery ref. Squash, merge, abort, and origin actions remain constrained." TextWrapping="Wrap" Foreground="#8D9AAF" />
-            </StackPanel>
+          <Border Grid.Row="1" Background="#151515" BorderBrush="#2A2A2A" BorderThickness="0,0,0,1" Padding="9,0">
+            <TextBlock Text="Inspector" FontSize="11" Foreground="#D8D8D8" VerticalAlignment="Center" />
           </Border>
-        </StackPanel>
+          <Border Grid.Row="2" BorderBrush="#2A2A2A" BorderThickness="0,0,0,1" Padding="9,0">
+            <TextBlock x:Name="ActivityText" Text="No remote operation has been requested." FontSize="11" TextTrimming="CharacterEllipsis" Foreground="#A6A6A6" VerticalAlignment="Center" />
+          </Border>
+
+          <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+              <Border x:Name="NoSelectionPanel" Padding="8" BorderBrush="#353535" BorderThickness="0,0,0,1">
+                <TextBlock Text="Select a commit to inspect its message, author, committer, parents, and available local actions." FontSize="11" TextWrapping="Wrap" Foreground="#858585" />
+              </Border>
+
+              <Border x:Name="SelectedCommitPanel" IsVisible="False" Padding="8" BorderBrush="#353535" BorderThickness="0,0,0,1">
+                <StackPanel Spacing="4">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="SelectedCommitSubjectText" FontSize="12" TextWrapping="Wrap" Foreground="#E2E2E2" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SelectedCommitRefText" Grid.Column="1" FontSize="11" TextWrapping="Wrap" Foreground="#C5A15B" />
+                  </Grid>
+              <TextBlock x:Name="SelectedCommitIdText" FontFamily="Consolas" FontSize="11" Foreground="#DF4B6D" />
+                  <TextBlock x:Name="SelectedCommitAuthorText" FontSize="11" TextWrapping="Wrap" Foreground="#B0B0B0" />
+                  <TextBlock x:Name="SelectedCommitCommitterText" FontSize="11" TextWrapping="Wrap" Foreground="#909090" />
+                  <TextBlock x:Name="SelectedCommitDatesText" FontSize="11" TextWrapping="Wrap" Foreground="#858585" />
+                  <TextBlock x:Name="SelectedCommitParentsText" FontSize="11" TextWrapping="Wrap" Foreground="#777777" FontFamily="Consolas" />
+                  <TextBlock x:Name="SelectedCommitMessageText" FontSize="11" TextWrapping="Wrap" MaxHeight="120" Foreground="#C7C7C7" />
+                </StackPanel>
+              </Border>
+
+              <Border x:Name="PendingPlanPanel" IsVisible="False" Padding="10" BorderBrush="#353535" BorderThickness="0,0,0,1">
+                <StackPanel Spacing="5">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Pending plan" Foreground="#D8D8D8" />
+                    <Button x:Name="PreviewPlanButton" Grid.Column="1" Classes="accent-button" Content="Preview" Padding="9,3" IsEnabled="False" Click="PreviewPlan_OnClick" />
+                  </Grid>
+                  <TextBlock x:Name="PendingPlanText" Text="No history action drafted." TextWrapping="Wrap" Foreground="#858585" />
+                </StackPanel>
+              </Border>
+
+              <Border x:Name="PreviewPanel" IsVisible="False" Padding="10" BorderBrush="#353535" BorderThickness="0,0,0,1">
+                <StackPanel Spacing="7">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="1">
+                      <TextBlock Text="Rewrite preview" Foreground="#E2E2E2" />
+                      <TextBlock Text="CURRENT → DRAFT" FontSize="10" Foreground="#777777" />
+                    </StackPanel>
+                    <Button x:Name="PreviewBackButton" Grid.Column="1" Classes="chrome-button" Content="Back" Padding="7,2" Click="ClosePreview_OnClick" />
+                  </Grid>
+                  <TextBlock x:Name="PreviewStatusText" TextWrapping="Wrap" Foreground="#DF4B6D" />
+                  <TextBlock x:Name="PreviewPayloadSummaryText" TextWrapping="Wrap" Foreground="#D2B26A" />
+                  <TextBlock x:Name="PreviewCurrentMessageText" TextWrapping="Wrap" Foreground="#C78383" />
+                  <TextBlock x:Name="PreviewDraftMessageText" TextWrapping="Wrap" Foreground="#A8C5B0" />
+                  <TextBlock x:Name="PreviewCurrentMetadataText" TextWrapping="Wrap" Foreground="#C78383" />
+                  <TextBlock x:Name="PreviewDraftMetadataText" TextWrapping="Wrap" Foreground="#A8C5B0" />
+                  <Border BorderBrush="#353535" BorderThickness="0,1,0,0" Padding="0,7,0,0">
+                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="3">
+                      <TextBlock Grid.Row="0" Text="Target" Foreground="#707070" />
+                      <TextBlock x:Name="PreviewTargetText" Grid.Row="0" Grid.Column="1" TextWrapping="Wrap" Foreground="#D2D2D2" />
+                      <TextBlock Grid.Row="1" Text="Base" Foreground="#707070" />
+                      <TextBlock x:Name="PreviewBaseText" Grid.Row="1" Grid.Column="1" Foreground="#BDBDBD" />
+                      <TextBlock Grid.Row="2" Text="Range" Foreground="#707070" />
+                      <TextBlock x:Name="PreviewRangeText" Grid.Row="2" Grid.Column="1" TextWrapping="Wrap" Foreground="#BDBDBD" />
+                      <TextBlock Grid.Row="3" Text="Impact" Foreground="#707070" />
+                      <TextBlock x:Name="PreviewImpactText" Grid.Row="3" Grid.Column="1" TextWrapping="Wrap" Foreground="#BDBDBD" />
+                    </Grid>
+                  </Border>
+                  <Border x:Name="PreviewBlockersBorder" IsVisible="False" BorderBrush="#914F4F" BorderThickness="1" Padding="6">
+                    <TextBlock x:Name="PreviewBlockersText" TextWrapping="Wrap" Foreground="#E0A0A0" />
+                  </Border>
+                  <Border x:Name="PreviewWarningsBorder" IsVisible="False" BorderBrush="#8B7440" BorderThickness="1" Padding="6">
+                    <TextBlock x:Name="PreviewWarningsText" TextWrapping="Wrap" Foreground="#D6B96D" />
+                  </Border>
+                  <TextBlock Text="Affected commits" Foreground="#BDBDBD" />
+                  <ItemsControl x:Name="PreviewCommitsList">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="core:CommitSnapshot">
+                        <Border BorderBrush="#303030" BorderThickness="0,0,0,1" Padding="4,5">
+                          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <TextBlock Text="{Binding ShortId}" Foreground="#DF4B6D" FontFamily="Consolas" FontSize="11" />
+                            <TextBlock Grid.Column="1" Text="{Binding DisplaySubject}" TextTrimming="CharacterEllipsis" Foreground="#CFCFCF" FontSize="12" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock x:Name="PreviewFooterText" TextWrapping="Wrap" Foreground="#858585" />
+                  <Grid ColumnDefinitions="*,Auto,Auto">
+                    <Button x:Name="PreviewApplyButton" Grid.Column="1" Classes="accent-button" Content="Apply locally..." Padding="9,3" Margin="0,0,5,0" IsEnabled="False" Click="PreviewApply_OnClick" />
+                    <Button x:Name="PreviewCloseButton" Grid.Column="2" Classes="chrome-button" Content="Back" Padding="7,2" Click="ClosePreview_OnClick" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <Border Padding="10" BorderBrush="#353535" BorderThickness="0,0,0,1">
+                <TextBlock Text="Drafts and previews do not mutate Git. Supported local edits verify a clean worktree, create a recovery ref, and refresh after guarded apply. Origin, squash, merge, and abort remain constrained." TextWrapping="Wrap" Foreground="#707070" />
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
       </Border>
     </Grid>
   </Grid>
+  </Border>
 </Window>
