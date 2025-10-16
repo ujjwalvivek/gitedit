@@ -218,10 +218,46 @@ public sealed record EditCommitPlan(
 
 public sealed record SquashRangePlan(
     IReadOnlyList<string> CommitIds,
-    string TargetCommitId) : HistoryPlan
+    string TargetCommitId,
+    string Subject,
+    string Body,
+    CommitMetadataDraft Metadata) : HistoryPlan
 {
     public override string Operation => "Squash selected range";
 
     public override string DisplaySummary =>
-        $"Draft plan · squash {CommitIds.Count} selected commit{(CommitIds.Count == 1 ? string.Empty : "s")} into {Shorten(TargetCommitId)} · preview-only for now.";
+        $"Draft plan · squash {CommitIds.Count} selected commit{(CommitIds.Count == 1 ? string.Empty : "s")} into {Shorten(TargetCommitId)} · final subject: {Subject} · {Metadata.DisplaySummary}.";
+}
+
+public static class CommitMessageComposer
+{
+    public static string Compose(IEnumerable<CommitSnapshot> commits)
+    {
+        var messages = commits
+            .Select(commit => commit.Message.Trim())
+            .Where(message => !string.IsNullOrWhiteSpace(message));
+        return string.Join("\n\n", messages);
+    }
+
+    public static (string Subject, string Body) SplitForEditor(string message)
+    {
+        var normalized = message.Replace("\r\n", "\n").TrimEnd('\n');
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            return (string.Empty, string.Empty);
+        }
+
+        var separator = normalized.IndexOf("\n\n", StringComparison.Ordinal);
+        if (separator >= 0)
+        {
+            return (
+                normalized[..separator].TrimEnd(),
+                normalized[(separator + 2)..].TrimStart('\n'));
+        }
+
+        var lineBreak = normalized.IndexOf('\n');
+        return lineBreak < 0
+            ? (normalized, string.Empty)
+            : (normalized[..lineBreak].TrimEnd(), normalized[(lineBreak + 1)..].TrimStart('\n'));
+    }
 }

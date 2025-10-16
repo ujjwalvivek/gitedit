@@ -145,7 +145,6 @@ public static class RewritePreviewBuilder
                 rewriteCommits,
                 selectedCommits,
                 blockers);
-            blockers.Add("Squash application is deferred until its message policy and executor are implemented.");
         }
 
         if (snapshot.HistoryIsTruncated)
@@ -200,6 +199,25 @@ public static class RewritePreviewBuilder
                         targetCommit.CommitterEmail,
                         targetCommit.CommitterDate),
                     editPlan.Metadata)
+            };
+        }
+        else if (plan is SquashRangePlan squashPayload)
+        {
+            preview = preview with
+            {
+                Edit = new EditCommitPreview(
+                    targetCommit.Subject,
+                    targetCommit.Body,
+                    squashPayload.Subject,
+                    squashPayload.Body,
+                    new CommitMetadataDraft(
+                        targetCommit.AuthorName,
+                        targetCommit.AuthorEmail,
+                        targetCommit.AuthorDate,
+                        targetCommit.CommitterName,
+                        targetCommit.CommitterEmail,
+                        targetCommit.CommitterDate),
+                    squashPayload.Metadata)
             };
         }
 

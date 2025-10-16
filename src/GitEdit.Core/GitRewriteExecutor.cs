@@ -46,10 +46,10 @@ public sealed class GitRewriteExecutor
                 oldHeadId: snapshot.HeadCommitId);
         }
 
-        if (plan is not EditCommitPlan)
+        if (plan is not EditCommitPlan && plan is not SquashRangePlan)
         {
             return RewriteExecutionResult.Failure(
-                "This operation is currently preview-only; local apply supports only linear combined commit edits.",
+                "This operation is currently unsupported by the local executor.",
                 oldHeadId: snapshot.HeadCommitId);
         }
 
@@ -104,15 +104,37 @@ public sealed class GitRewriteExecutor
 
         var rewrittenCommitIds = new Dictionary<string, string>(StringComparer.Ordinal);
         string? previousNewId = null;
+        var squashPlan = plan as SquashRangePlan;
+        var squashCommitIds = squashPlan?.CommitIds.ToHashSet(StringComparer.Ordinal);
+        var squashFinalCommit = squashPlan is null
+            ? null
+            : preview.RewriteCommits.LastOrDefault(commit => squashCommitIds!.Contains(commit.Id));
+
+        if (squashPlan is not null && squashFinalCommit is null)
+        {
+            return RewriteExecutionResult.Failure(
+                $"The squash range could not resolve its final selected tree. Recovery was not created.",
+                oldHeadId: snapshot.HeadCommitId);
+        }
 
         foreach (var commit in preview.RewriteCommits)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            if (squashPlan is not null &&
+                squashCommitIds!.Contains(commit.Id) &&
+                !string.Equals(commit.Id, squashPlan.TargetCommitId, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             var arguments = new List<string>
             {
                 "commit-tree",
-                commit.TreeId
+                squashPlan is not null &&
+                string.Equals(commit.Id, squashPlan.TargetCommitId, StringComparison.Ordinal)
+                    ? squashFinalCommit!.TreeId
+                    : commit.TreeId
             };
 
             if (previousNewId is not null)
@@ -166,7 +188,19 @@ public sealed class GitRewriteExecutor
                     rewrittenCommitIds);
             }
 
-            rewrittenCommitIds[commit.Id] = newId;
+            if (squashPlan is not null &&
+                string.Equals(commit.Id, squashPlan.TargetCommitId, StringComparison.Ordinal))
+            {
+                rewrittenCommitIds[commit.Id] = newId;
+                foreach (var selectedId in squashPlan.CommitIds)
+                {
+                    rewrittenCommitIds[selectedId] = newId;
+                }
+            }
+            else
+            {
+                rewrittenCommitIds[commit.Id] = newId;
+            }
             previousNewId = newId;
         }
 
@@ -230,6 +264,12 @@ public sealed class GitRewriteExecutor
             return editPlan.Metadata;
         }
 
+        if (plan is SquashRangePlan squashPlan &&
+            string.Equals(commit.Id, squashPlan.TargetCommitId, StringComparison.Ordinal))
+        {
+            return squashPlan.Metadata;
+        }
+
         return new CommitMetadataDraft(
             commit.AuthorName,
             commit.AuthorEmail,
@@ -249,6 +289,14 @@ public sealed class GitRewriteExecutor
             return string.IsNullOrEmpty(editPlan.Body)
                 ? editPlan.Subject
                 : $"{editPlan.Subject}\n\n{editPlan.Body}";
+        }
+
+        if (plan is SquashRangePlan squashPlan &&
+            string.Equals(commit.Id, squashPlan.TargetCommitId, StringComparison.Ordinal))
+        {
+            return string.IsNullOrEmpty(squashPlan.Body)
+                ? squashPlan.Subject
+                : $"{squashPlan.Subject}\n\n{squashPlan.Body}";
         }
 
         return commit.Message;

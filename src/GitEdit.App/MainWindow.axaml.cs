@@ -12,6 +12,8 @@ public partial class MainWindow : Window
 {
     private readonly GitRepository _repository = new();
     private readonly GitRewriteExecutor _rewriteExecutor = new();
+    private readonly RecentRepositoryStore _recentRepositoryStore = new();
+    private readonly RepositoryOperationGate _repositoryOperations = new();
     private readonly string? _initialPath;
     private RepositorySnapshot? _snapshot;
     private IReadOnlyList<CommitSnapshot> _commits = Array.Empty<CommitSnapshot>();
@@ -21,6 +23,8 @@ public partial class MainWindow : Window
     private HistoryPlan? _pendingPlan;
     private RewritePreview? _sidebarPreview;
     private bool _sidebarApplyConfirmationRequested;
+    private int? _keyboardSelectionAnchor;
+    private bool _updatingKeyboardSelection;
 
     public MainWindow()
         : this(null)
@@ -32,6 +36,7 @@ public partial class MainWindow : Window
         _initialPath = initialPath;
         InitializeComponent();
         Opened += MainWindow_OnOpened;
+        Closed += (_, _) => _repositoryOperations.Dispose();
     }
 
     private async void MainWindow_OnOpened(object? sender, EventArgs e)
@@ -41,6 +46,17 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(_initialPath))
         {
             await OpenRepositoryAsync(_initialPath);
+            return;
+        }
+
+        var recentRepositories = await _recentRepositoryStore.LoadAsync();
+        if (recentRepositories.Count > 0)
+        {
+            await OpenRepositoryAsync(recentRepositories[0]);
+        }
+        else
+        {
+            SetActivity("Open a local Git repository to begin.");
         }
     }
 
@@ -62,6 +78,7 @@ public partial class MainWindow : Window
 
     private async Task OpenRepositoryAsync(string? requestedPath)
     {
+        var operation = _repositoryOperations.Begin();
         var selectedPath = requestedPath;
         if (selectedPath is null)
         {
@@ -83,6 +100,11 @@ public partial class MainWindow : Window
                         AllowMultiple = false
                     });
 
+                if (!_repositoryOperations.IsCurrent(operation))
+                {
+                    return;
+                }
+
                 if (folders.Count == 0)
                 {
                     SetActivity("Folder selection cancelled.");
@@ -100,8 +122,16 @@ public partial class MainWindow : Window
             }
             finally
             {
-                SetRepositoryButtonsEnabled(true);
+                if (_repositoryOperations.IsCurrent(operation))
+                {
+                    SetRepositoryButtonsEnabled(true);
+                }
             }
+        }
+
+        if (!_repositoryOperations.IsCurrent(operation))
+        {
+            return;
         }
 
         if (string.IsNullOrWhiteSpace(selectedPath))
@@ -115,7 +145,12 @@ public partial class MainWindow : Window
 
         try
         {
-            var result = await _repository.OpenAsync(selectedPath);
+            var result = await _repository.OpenAsync(selectedPath, operation.CancellationToken);
+
+            if (!_repositoryOperations.IsCurrent(operation))
+            {
+                return;
+            }
 
             if (!result.Succeeded || result.Snapshot is null)
             {
@@ -124,20 +159,37 @@ public partial class MainWindow : Window
                 return;
             }
 
+            await _recentRepositoryStore.RememberAsync(
+                result.Snapshot.RootPath,
+                operation.CancellationToken);
+            if (!_repositoryOperations.IsCurrent(operation))
+            {
+                return;
+            }
+
             ShowSnapshot(result.Snapshot);
         }
         catch (OperationCanceledException)
         {
-            SetActivity("Repository opening cancelled.");
+            if (_repositoryOperations.IsCurrent(operation))
+            {
+                SetActivity("Repository opening cancelled.");
+            }
         }
         catch (Exception exception)
         {
-            ClearRepositoryView();
-            SetActivity($"Could not open the repository: {exception.Message}");
+            if (_repositoryOperations.IsCurrent(operation))
+            {
+                ClearRepositoryView();
+                SetActivity($"Could not open the repository: {exception.Message}");
+            }
         }
         finally
         {
-            SetRepositoryButtonsEnabled(true);
+            if (_repositoryOperations.IsCurrent(operation))
+            {
+                SetRepositoryButtonsEnabled(true);
+            }
         }
     }
 
@@ -150,9 +202,13 @@ public partial class MainWindow : Window
     private void ShowSnapshot(RepositorySnapshot snapshot)
     {
         ClearSelection();
+        _keyboardSelectionAnchor = null;
         _snapshot = snapshot;
         _commits = snapshot.Commits;
-        _rows = snapshot.Commits.Select(commit => new CommitRowState(commit)).ToArray();
+        var graphLayouts = CommitGraphLayoutBuilder.Build(snapshot.Commits);
+        _rows = snapshot.Commits
+            .Select(commit => new CommitRowState(commit, graphLayouts[commit.Id]))
+            .ToArray();
         _contextCommit = null;
         _inlineEditState = null;
         _pendingPlan = null;
@@ -194,6 +250,7 @@ public partial class MainWindow : Window
         _pendingPlan = null;
         _sidebarPreview = null;
         _sidebarApplyConfirmationRequested = false;
+        _keyboardSelectionAnchor = null;
         CommitList.ItemsSource = Array.Empty<CommitRowState>();
         NoHistoryText.IsVisible = true;
         HistorySummaryText.Text = "No history loaded";
@@ -206,6 +263,154 @@ public partial class MainWindow : Window
     {
         ActivityText.Text = message;
     }
+
+    private async void MainWindow_OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            if (_inlineEditState is { } rowState)
+            {
+                rowState.CancelEdit();
+                _inlineEditState = null;
+                _pendingPlan = null;
+                _sidebarPreview = null;
+                _sidebarApplyConfirmationRequested = false;
+                UpdateSidebar();
+                SetActivity("Inline edit cancelled. No Git mutation was started.");
+            }
+            else if (_sidebarPreview is not null)
+            {
+                ClosePreview_OnClick(null, new RoutedEventArgs());
+            }
+            else
+            {
+                ClearSelection();
+                SetActivity("Selection cleared.");
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Source is TextBox)
+        {
+            return;
+        }
+
+        var control = (e.KeyModifiers & KeyModifiers.Control) != 0;
+        if (control && e.Key == Key.O)
+        {
+            e.Handled = true;
+            await OpenRepositoryAsync(null);
+            return;
+        }
+
+        if (control && e.Key == Key.R)
+        {
+            e.Handled = true;
+            if (_snapshot is null)
+            {
+                SetActivity("Open a local Git repository before rescanning.");
+            }
+            else
+            {
+                await OpenRepositoryAsync(_snapshot.RootPath);
+            }
+
+            return;
+        }
+
+        if (e.Key is Key.F2 or Key.Enter)
+        {
+            var selected = GetSelectedCommits();
+            if (selected.Count == 1)
+            {
+                e.Handled = true;
+                BeginInlineEdit(selected[0]);
+            }
+
+            return;
+        }
+
+        var extendSelection = (e.KeyModifiers & KeyModifiers.Shift) != 0;
+        switch (e.Key)
+        {
+            case Key.Up:
+                MoveKeyboardSelection(-1, extendSelection);
+                e.Handled = true;
+                break;
+            case Key.Down:
+                MoveKeyboardSelection(1, extendSelection);
+                e.Handled = true;
+                break;
+            case Key.Home:
+                MoveKeyboardSelectionTo(0, extendSelection);
+                e.Handled = true;
+                break;
+            case Key.End:
+                MoveKeyboardSelectionTo(_rows.Count - 1, extendSelection);
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void MoveKeyboardSelection(int delta, bool extend)
+    {
+        if (_rows.Count == 0)
+        {
+            return;
+        }
+
+        var selectedIndexes = GetSelectedIndexes();
+        var targetIndex = selectedIndexes.Count == 0
+            ? delta < 0 ? _rows.Count - 1 : 0
+            : delta < 0
+                ? selectedIndexes[0] - 1
+                : selectedIndexes[^1] + 1;
+        targetIndex = Math.Clamp(targetIndex, 0, _rows.Count - 1);
+        MoveKeyboardSelectionTo(targetIndex, extend);
+    }
+
+    private void MoveKeyboardSelectionTo(int targetIndex, bool extend)
+    {
+        if (_rows.Count == 0)
+        {
+            return;
+        }
+
+        targetIndex = Math.Clamp(targetIndex, 0, _rows.Count - 1);
+        var selectedIndexes = GetSelectedIndexes();
+        var anchor = _keyboardSelectionAnchor ??
+            (selectedIndexes.Count == 0 ? targetIndex : selectedIndexes[0]);
+
+        var first = extend ? Math.Min(anchor, targetIndex) : targetIndex;
+        var last = extend ? Math.Max(anchor, targetIndex) : targetIndex;
+
+        _updatingKeyboardSelection = true;
+        try
+        {
+            CommitList.SelectedItems?.Clear();
+            for (var index = first; index <= last; index++)
+            {
+                CommitList.SelectedItems?.Add(_rows[index]);
+            }
+        }
+        finally
+        {
+            _updatingKeyboardSelection = false;
+        }
+
+        _keyboardSelectionAnchor = anchor;
+        CommitList.Focus();
+        UpdateSidebar();
+    }
+
+    private IReadOnlyList<int> GetSelectedIndexes() =>
+        _rows
+            .Select((row, index) => (row, index))
+            .Where(pair => IsCommitSelected(pair.row.Commit.Id))
+            .Select(pair => pair.index)
+            .ToArray();
 
     private void TitleBar_OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -240,6 +445,11 @@ public partial class MainWindow : Window
 
     private void CommitList_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
+        if (!_updatingKeyboardSelection)
+        {
+            _keyboardSelectionAnchor = null;
+        }
+
         if (_sidebarPreview is null)
         {
             UpdateSidebar();
@@ -306,12 +516,14 @@ public partial class MainWindow : Window
                 BeginInlineEdit(_contextCommit);
                 break;
             case "squash":
-                var plan = CreateSquashPlan();
-                if (plan is not null)
+                var selection = GetSelection();
+                if (!selection.CanSquash || selection.CommitBelow is null)
                 {
-                    RoutePlan(plan);
+                    SetActivity($"Cannot draft squash: {selection.UnavailableReason}");
+                    break;
                 }
 
+                BeginSquashEdit(selection.CommitBelow, selection.Commits);
                 break;
         }
     }
@@ -337,6 +549,31 @@ public partial class MainWindow : Window
         rowState.BeginEdit();
         UpdateSidebar();
         SetActivity($"Editing {commit.ShortId} inline. No Git mutation has started.");
+    }
+
+    private void BeginSquashEdit(
+        CommitSnapshot target,
+        IReadOnlyList<CommitSnapshot> selectedCommits)
+    {
+        if (_snapshot is null || GetRowState(target.Id) is not { } rowState)
+        {
+            SetActivity("The squash target is no longer in the loaded history.");
+            return;
+        }
+
+        if (_inlineEditState is not null && !ReferenceEquals(_inlineEditState, rowState))
+        {
+            _inlineEditState.CancelEdit();
+        }
+
+        _pendingPlan = null;
+        _sidebarPreview = null;
+        _sidebarApplyConfirmationRequested = false;
+        _contextCommit = target;
+        _inlineEditState = rowState;
+        rowState.BeginSquashEdit(selectedCommits);
+        UpdateSidebar();
+        SetActivity($"Editing the squash result into {target.ShortId} inline. No Git mutation has started.");
     }
 
     private void InlineEditCancel_OnClick(object? sender, RoutedEventArgs e)
@@ -405,24 +642,14 @@ public partial class MainWindow : Window
         if (!rowState.IsConfirming)
         {
             rowState.SetConfirming();
-            SetActivity("Draft loaded in the inspector. Press Confirm in the row to rewrite local history.");
+            SetActivity(plan is SquashRangePlan
+                ? "Squash draft loaded in the inspector. Press Confirm in the target row to rewrite local history."
+                : "Draft loaded in the inspector. Press Confirm in the row to rewrite local history.");
             return;
         }
 
         rowState.SetBusy();
         await ApplyPlanAsync(snapshot, plan, preview, rowState);
-    }
-
-    private HistoryPlan? CreateSquashPlan()
-    {
-        var selection = GetSelection();
-        if (!selection.CanSquash)
-        {
-            SetActivity($"Cannot draft squash: {selection.UnavailableReason}");
-            return null;
-        }
-
-        return new SquashRangePlan(selection.CommitIds, selection.CommitBelow!.Id);
     }
 
     private void RoutePlan(HistoryPlan plan)
@@ -500,13 +727,23 @@ public partial class MainWindow : Window
         RewritePreview preview,
         CommitRowState? inlineEditState = null)
     {
+        var operation = _repositoryOperations.Begin();
         SetRepositoryButtonsEnabled(false);
         PreviewPlanButton.IsEnabled = false;
         SetActivity("Verifying the local repository and creating a recovery ref...");
 
         try
         {
-            var result = await _rewriteExecutor.ApplyAsync(snapshot, plan, preview);
+            var result = await _rewriteExecutor.ApplyAsync(
+                snapshot,
+                plan,
+                preview,
+                operation.CancellationToken);
+            if (!_repositoryOperations.IsCurrent(operation))
+            {
+                return;
+            }
+
             if (!result.Succeeded)
             {
                 inlineEditState?.SetConfirming(false);
@@ -518,7 +755,14 @@ public partial class MainWindow : Window
             }
 
             SetActivity($"{result.Summary} Refreshing the local read model...");
-            var refreshed = await _repository.OpenAsync(snapshot.RootPath);
+            var refreshed = await _repository.OpenAsync(
+                snapshot.RootPath,
+                operation.CancellationToken);
+            if (!_repositoryOperations.IsCurrent(operation))
+            {
+                return;
+            }
+
             if (!refreshed.Succeeded || refreshed.Snapshot is null)
             {
                 SetActivity(
@@ -531,6 +775,11 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException)
         {
+            if (!_repositoryOperations.IsCurrent(operation))
+            {
+                return;
+            }
+
             inlineEditState?.SetConfirming(false);
             inlineEditState?.SetBusy(false);
             _sidebarApplyConfirmationRequested = false;
@@ -539,6 +788,11 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
+            if (!_repositoryOperations.IsCurrent(operation))
+            {
+                return;
+            }
+
             inlineEditState?.SetConfirming(false);
             inlineEditState?.SetBusy(false);
             _sidebarApplyConfirmationRequested = false;
@@ -547,11 +801,14 @@ public partial class MainWindow : Window
         }
         finally
         {
-            inlineEditState?.SetBusy(false);
-            SetRepositoryButtonsEnabled(true);
-            if (_pendingPlan is not null)
+            if (_repositoryOperations.IsCurrent(operation))
             {
-                PreviewPlanButton.IsEnabled = true;
+                inlineEditState?.SetBusy(false);
+                SetRepositoryButtonsEnabled(true);
+                if (_pendingPlan is not null)
+                {
+                    PreviewPlanButton.IsEnabled = true;
+                }
             }
         }
     }
@@ -613,10 +870,14 @@ public partial class MainWindow : Window
         PreviewStatusText.Text = preview.DisplayStatus;
         PreviewTargetText.Text = $"{preview.TargetShortId} ({preview.TargetCommitId})";
         PreviewBaseText.Text = preview.BaseShortId;
-        PreviewRangeText.Text = preview.DisplayRange;
+        PreviewRangeText.Text = plan is SquashRangePlan squashPlan
+            ? $"{preview.TargetShortId} + {squashPlan.CommitIds.Count} selected commit{(squashPlan.CommitIds.Count == 1 ? string.Empty : "s")} → one commit · {preview.HeadShortId}"
+            : preview.DisplayRange;
         PreviewImpactText.Text = preview.RewriteCommits.Count == 0
             ? "No affected commits resolved"
-            : $"{preview.RewriteCommits.Count} commit IDs will be regenerated";
+            : plan is SquashRangePlan squashPreview
+                ? $"{preview.RewriteCommits.Count} path commit IDs will be regenerated; {squashPreview.CommitIds.Count} selected commits fold into the target"
+                : $"{preview.RewriteCommits.Count} commit IDs will be regenerated";
         PreviewCommitsList.ItemsSource = preview.RewriteCommits;
 
         PreviewBlockersBorder.IsVisible = preview.Blockers.Count > 0;
@@ -626,9 +887,11 @@ public partial class MainWindow : Window
 
         if (preview.Edit is { } edit)
         {
-            PreviewPayloadSummaryText.Text = edit.HasChanges
-                ? $"{(edit.MessageChanged ? "message" : string.Empty)}{(edit.MessageChanged && edit.MetadataChanged ? " + " : string.Empty)}{(edit.MetadataChanged ? "metadata" : string.Empty)} changed"
-                : "No payload values changed";
+            PreviewPayloadSummaryText.Text = plan is SquashRangePlan squash
+                ? $"Squash payload · {squash.CommitIds.Count} selected commit{(squash.CommitIds.Count == 1 ? string.Empty : "s")} folded into {preview.TargetShortId} · final message editable"
+                : edit.HasChanges
+                    ? $"{(edit.MessageChanged ? "message" : string.Empty)}{(edit.MessageChanged && edit.MetadataChanged ? " + " : string.Empty)}{(edit.MetadataChanged ? "metadata" : string.Empty)} changed"
+                    : "No payload values changed";
             PreviewCurrentMessageText.Text = $"CURRENT MESSAGE\n{FormatMessage(edit.CurrentSubject, edit.CurrentBody)}";
             PreviewDraftMessageText.Text = $"DRAFT MESSAGE\n{FormatMessage(edit.DraftSubject, edit.DraftBody)}";
             PreviewCurrentMetadataText.Text = $"CURRENT METADATA\n{FormatMetadata(edit.CurrentMetadata)}";
@@ -656,6 +919,11 @@ public partial class MainWindow : Window
 
     private CommitSnapshot? GetDetailCommit()
     {
+        if (_inlineEditState is { IsEditing: true })
+        {
+            return _inlineEditState.Commit;
+        }
+
         if (_contextCommit is not null && IsCommitSelected(_contextCommit.Id))
         {
             return _contextCommit;
@@ -674,6 +942,7 @@ public partial class MainWindow : Window
 
     private void ClearSelection()
     {
+        _keyboardSelectionAnchor = null;
         CommitList.SelectedItems?.Clear();
     }
 
@@ -697,8 +966,10 @@ public sealed class CommitRowState : INotifyPropertyChanged
     private bool _isEditing;
     private bool _isConfirming;
     private bool _isBusy;
+    private bool _isSquashEditing;
     private bool _metadataExpanded;
     private bool _committerLinked;
+    private IReadOnlyList<string> _squashCommitIds = Array.Empty<string>();
     private string _draftSubject = string.Empty;
     private string _draftBody = string.Empty;
     private string _draftAuthorName = string.Empty;
@@ -709,12 +980,15 @@ public sealed class CommitRowState : INotifyPropertyChanged
     private string _draftCommitterDate = string.Empty;
     private string _inlineError = string.Empty;
 
-    public CommitRowState(CommitSnapshot commit)
+    public CommitRowState(CommitSnapshot commit, CommitGraphLayout? graph = null)
     {
         Commit = commit;
+        Graph = graph;
     }
 
     public CommitSnapshot Commit { get; }
+
+    public CommitGraphLayout? Graph { get; }
 
     public bool IsEditing
     {
@@ -733,6 +1007,8 @@ public sealed class CommitRowState : INotifyPropertyChanged
     }
 
     public bool IsDisplayMode => !IsEditing;
+
+    public bool IsSquashEditing => _isSquashEditing;
 
     public bool IsMetadataExpanded
     {
@@ -794,7 +1070,9 @@ public sealed class CommitRowState : INotifyPropertyChanged
         ? "…"
         : IsConfirming
             ? "Confirm"
-            : "Submit";
+            : IsSquashEditing
+                ? "Preview"
+                : "Submit";
 
     public bool HasInlineError => !string.IsNullOrWhiteSpace(_inlineError);
 
@@ -998,6 +1276,8 @@ public sealed class CommitRowState : INotifyPropertyChanged
 
     public void BeginEdit()
     {
+        _isSquashEditing = false;
+        _squashCommitIds = Array.Empty<string>();
         _draftSubject = Commit.Subject;
         _draftBody = Commit.Body;
         _draftAuthorName = Commit.AuthorName;
@@ -1022,15 +1302,58 @@ public sealed class CommitRowState : INotifyPropertyChanged
         OnPropertyChanged(nameof(HasInlineError));
         OnPropertyChanged(nameof(IsMetadataExpanded));
         OnPropertyChanged(nameof(MetadataButtonText));
+        OnPropertyChanged(nameof(IsSquashEditing));
+    }
+
+    public void BeginSquashEdit(IReadOnlyList<CommitSnapshot> selectedCommits)
+    {
+        _isSquashEditing = true;
+        _squashCommitIds = selectedCommits
+            .Select(commit => commit.Id)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        var composedMessage = CommitMessageComposer.Compose(
+            new[] { Commit }.Concat(selectedCommits.Reverse()));
+        var (subject, body) = CommitMessageComposer.SplitForEditor(composedMessage);
+        _draftSubject = subject;
+        _draftBody = body;
+        _draftAuthorName = Commit.AuthorName;
+        _draftAuthorEmail = Commit.AuthorEmail;
+        _draftAuthorDate = CommitEditRules.FormatDate(Commit.AuthorDate);
+        _draftCommitterName = Commit.CommitterName;
+        _draftCommitterEmail = Commit.CommitterEmail;
+        _draftCommitterDate = CommitEditRules.FormatDate(Commit.CommitterDate);
+        _committerLinked = string.Equals(_draftAuthorName, _draftCommitterName, StringComparison.Ordinal) &&
+            string.Equals(_draftAuthorEmail, _draftCommitterEmail, StringComparison.Ordinal) &&
+            string.Equals(_draftAuthorDate, _draftCommitterDate, StringComparison.Ordinal);
+        _isConfirming = false;
+        _isBusy = false;
+        _metadataExpanded = false;
+        _inlineError = string.Empty;
+        IsEditing = true;
+        NotifyDraftFields();
+        OnPropertyChanged(nameof(CommitterLinked));
+        OnPropertyChanged(nameof(CommitterFieldsEnabled));
+        OnPropertyChanged(nameof(SubmitButtonText));
+        OnPropertyChanged(nameof(IsSubmitEnabled));
+        OnPropertyChanged(nameof(HasInlineError));
+        OnPropertyChanged(nameof(IsMetadataExpanded));
+        OnPropertyChanged(nameof(MetadataButtonText));
+        OnPropertyChanged(nameof(IsSquashEditing));
     }
 
     public void CancelEdit()
     {
+        _isSquashEditing = false;
+        _squashCommitIds = Array.Empty<string>();
         IsEditing = false;
         IsConfirming = false;
         IsBusy = false;
         IsMetadataExpanded = false;
         InlineError = string.Empty;
+        OnPropertyChanged(nameof(IsSquashEditing));
+        OnPropertyChanged(nameof(SubmitButtonText));
     }
 
     public void SetConfirming(bool value = true)
@@ -1061,7 +1384,7 @@ public sealed class CommitRowState : INotifyPropertyChanged
         }
     }
 
-    public EditCommitPlan? CreatePlan(out string? error)
+    public HistoryPlan? CreatePlan(out string? error)
     {
         error = CommitEditRules.ValidateMessage(_draftSubject, _draftBody);
         if (error is not null)
@@ -1089,9 +1412,14 @@ public sealed class CommitRowState : INotifyPropertyChanged
             _draftCommitterEmail.Trim(),
             committerDate);
         error = CommitEditRules.ValidateMetadata(metadata);
-        return error is null
-            ? new EditCommitPlan(Commit.Id, _draftSubject, _draftBody, metadata)
-            : null;
+        if (error is not null)
+        {
+            return null;
+        }
+
+        return _isSquashEditing
+            ? new SquashRangePlan(_squashCommitIds, Commit.Id, _draftSubject, _draftBody, metadata)
+            : new EditCommitPlan(Commit.Id, _draftSubject, _draftBody, metadata);
     }
 
     private void NotifyDraftFields()

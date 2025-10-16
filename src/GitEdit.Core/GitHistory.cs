@@ -52,7 +52,8 @@ public sealed record RepositoryRef(
     string ShortName,
     string TargetId,
     string Kind,
-    bool IsRemote);
+    bool IsRemote,
+    bool IsAnnotatedTag);
 
 internal static class GitHistoryParser
 {
@@ -149,13 +150,14 @@ internal static class GitHistoryParser
             var objectId = fields[2].Trim();
             var objectType = fields[3].Trim();
             var peeledId = fields[4].Trim();
+            var isAnnotatedTag = objectType == "tag" && !string.IsNullOrWhiteSpace(peeledId);
 
             if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(objectId))
             {
                 continue;
             }
 
-            if (objectType == "tag" && !string.IsNullOrWhiteSpace(peeledId))
+            if (isAnnotatedTag)
             {
                 objectId = peeledId;
             }
@@ -173,7 +175,8 @@ internal static class GitHistoryParser
                 string.IsNullOrWhiteSpace(shortName) ? fullName : shortName,
                 objectId,
                 kind,
-                kind == "Remote"));
+                kind == "Remote",
+                isAnnotatedTag));
         }
 
         return refs;

@@ -183,6 +183,7 @@ public sealed class GitRepository
         var historyArguments = new List<string>
         {
             "log",
+            "--topo-order",
             "--branches",
             "--remotes",
             "--tags",
