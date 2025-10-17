@@ -46,7 +46,9 @@ public sealed class GitRewriteExecutor
                 oldHeadId: snapshot.HeadCommitId);
         }
 
-        if (plan is not EditCommitPlan && plan is not SquashRangePlan)
+        if (plan is not EditCommitPlan &&
+            plan is not SquashRangePlan &&
+            plan is not FixupRangePlan)
         {
             return RewriteExecutionResult.Failure(
                 "This operation is currently unsupported by the local executor.",
@@ -103,49 +105,56 @@ public sealed class GitRewriteExecutor
         }
 
         var rewrittenCommitIds = new Dictionary<string, string>(StringComparer.Ordinal);
-        string? previousNewId = null;
-        var squashPlan = plan as SquashRangePlan;
-        var squashCommitIds = squashPlan?.CommitIds.ToHashSet(StringComparer.Ordinal);
-        var squashFinalCommit = squashPlan is null
+        var foldPlan = plan switch
+        {
+            SquashRangePlan squash => (IReadOnlyList<string>)squash.CommitIds,
+            FixupRangePlan fixup => fixup.CommitIds,
+            _ => null
+        };
+        var foldTargetId = plan switch
+        {
+            SquashRangePlan squash => squash.TargetCommitId,
+            FixupRangePlan fixup => fixup.TargetCommitId,
+            _ => null
+        };
+        var foldIds = foldPlan?.ToHashSet(StringComparer.Ordinal);
+        var foldFinalCommit = foldIds is null
             ? null
-            : preview.RewriteCommits.LastOrDefault(commit => squashCommitIds!.Contains(commit.Id));
+            : preview.RewriteCommits.LastOrDefault(commit => foldIds.Contains(commit.Id));
 
-        if (squashPlan is not null && squashFinalCommit is null)
+        if (foldIds is not null && foldFinalCommit is null)
         {
             return RewriteExecutionResult.Failure(
-                $"The squash range could not resolve its final selected tree. Recovery was not created.",
+                $"The {plan.Operation.ToLowerInvariant()} range could not resolve its final selected tree. Recovery was not created.",
                 oldHeadId: snapshot.HeadCommitId);
         }
 
+        string? previousNewId = null;
         foreach (var commit in preview.RewriteCommits)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (squashPlan is not null &&
-                squashCommitIds!.Contains(commit.Id) &&
-                !string.Equals(commit.Id, squashPlan.TargetCommitId, StringComparison.Ordinal))
+            if (foldIds is not null &&
+                foldIds.Contains(commit.Id) &&
+                !string.Equals(commit.Id, foldTargetId, StringComparison.Ordinal))
             {
                 continue;
             }
 
-            var arguments = new List<string>
-            {
-                "commit-tree",
-                squashPlan is not null &&
-                string.Equals(commit.Id, squashPlan.TargetCommitId, StringComparison.Ordinal)
-                    ? squashFinalCommit!.TreeId
-                    : commit.TreeId
-            };
+            var treeId = foldTargetId is not null && string.Equals(commit.Id, foldTargetId, StringComparison.Ordinal)
+                ? foldFinalCommit!.TreeId
+                : commit.TreeId;
+            var arguments = new List<string> { "commit-tree", treeId };
 
             if (previousNewId is not null)
             {
                 arguments.Add("-p");
                 arguments.Add(previousNewId);
             }
-            else if (commit.ParentIds.Count == 1)
+            else if (!string.IsNullOrWhiteSpace(preview.BaseCommitId))
             {
                 arguments.Add("-p");
-                arguments.Add(commit.ParentIds[0]);
+                arguments.Add(preview.BaseCommitId);
             }
 
             var metadata = GetMetadata(commit, plan);
@@ -188,11 +197,11 @@ public sealed class GitRewriteExecutor
                     rewrittenCommitIds);
             }
 
-            if (squashPlan is not null &&
-                string.Equals(commit.Id, squashPlan.TargetCommitId, StringComparison.Ordinal))
+            if (foldIds is not null &&
+                string.Equals(commit.Id, foldTargetId, StringComparison.Ordinal))
             {
                 rewrittenCommitIds[commit.Id] = newId;
-                foreach (var selectedId in squashPlan.CommitIds)
+                foreach (var selectedId in foldPlan!)
                 {
                     rewrittenCommitIds[selectedId] = newId;
                 }

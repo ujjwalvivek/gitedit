@@ -10,7 +10,8 @@ internal static class PhaseAbcChecks
         CheckRepositoryOperationGate();
         await CheckMergeAndAnnotatedTagFixtureAsync();
         await CheckLinearSquashFixtureAsync();
-        Console.WriteLine("Phase A/B/C plus linear squash checks passed.");
+        await CheckFixupFixtureAsync();
+        Console.WriteLine("Phase A/B/C/E plus squash and fixup checks passed.");
     }
 
     private static async Task CheckRecentRepositoryStoreAsync()
@@ -171,6 +172,68 @@ internal static class PhaseAbcChecks
             DeleteTemporaryDirectory(root);
         }
     }
+
+    private static async Task CheckFixupFixtureAsync()
+    {
+        var fixture = await CreateLinearFixtureAsync("fixup");
+        try
+        {
+            var selection = CommitSelectionRules.Analyze(
+                fixture.Snapshot.Commits,
+                [fixture.Snapshot.Commits[1], fixture.Snapshot.Commits[2]]);
+            Assert(selection.CanFixup && selection.CommitBelow is not null, "linear fixture should produce a fixup range");
+
+            var plan = new FixupRangePlan(selection.CommitIds, selection.CommitBelow!.Id);
+            var preview = RewritePreviewBuilder.Build(fixture.Snapshot, plan);
+            Assert(preview.CanProceed, $"fixup preview should proceed: {preview.DisplayStatus}");
+
+            var applied = await new GitRewriteExecutor(fixture.Runner)
+                .ApplyAsync(fixture.Snapshot, plan, preview);
+            Assert(applied.Succeeded, applied.Summary);
+
+            var refreshed = await fixture.Repository.OpenAsync(fixture.Root);
+            Assert(refreshed.Succeeded && refreshed.Snapshot is not null, refreshed.Error ?? "fixup refresh failed");
+            Assert(
+                refreshed.Snapshot!.Commits.Count == fixture.Snapshot.Commits.Count - selection.CommitIds.Count,
+                "fixup should remove the selected commit nodes from history");
+            Assert(
+                refreshed.Snapshot.Commits.Any(commit => commit.Subject == "target"),
+                "fixup should keep the target message");
+            Assert(
+                !refreshed.Snapshot.Commits.Any(commit => commit.Subject is "first change" or "second change"),
+                "fixup source messages should no longer be separate commits");
+        }
+        finally
+        {
+            DeleteTemporaryDirectory(fixture.Root);
+        }
+    }
+
+    private static async Task<LinearFixture> CreateLinearFixtureAsync(string name)
+    {
+        var root = CreateTemporaryDirectory(name);
+        var runner = new GitCommandRunner();
+        await RunGitAsync(runner, root, ["init"]);
+        await RunGitAsync(runner, root, ["config", "user.name", "GitEdit Fixture"]);
+        await RunGitAsync(runner, root, ["config", "user.email", "fixture@gitedit.local"]);
+        await WriteAndCommitAsync(runner, root, "base.txt", "base\n", "base");
+        await RunGitAsync(runner, root, ["branch", "-M", "main"]);
+        await WriteAndCommitAsync(runner, root, "target.txt", "target\n", "target");
+        await WriteAndCommitAsync(runner, root, "first.txt", "first\n", "first change");
+        await WriteAndCommitAsync(runner, root, "second.txt", "second\n", "second change");
+        await WriteAndCommitAsync(runner, root, "descendant.txt", "descendant\n", "descendant");
+
+        var repository = new GitRepository(runner);
+        var opened = await repository.OpenAsync(root);
+        Assert(opened.Succeeded && opened.Snapshot is not null, opened.Error ?? "linear fixture did not open");
+        return new LinearFixture(root, runner, repository, opened.Snapshot!);
+    }
+
+    private sealed record LinearFixture(
+        string Root,
+        GitCommandRunner Runner,
+        GitRepository Repository,
+        RepositorySnapshot Snapshot);
 
     private static async Task WriteAndCommitAsync(
         GitCommandRunner runner,

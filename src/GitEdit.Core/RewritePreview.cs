@@ -146,7 +146,16 @@ public static class RewritePreviewBuilder
                 selectedCommits,
                 blockers);
         }
-
+        else if (plan is FixupRangePlan fixupPlan)
+        {
+            ValidateFoldRange(
+                fixupPlan.CommitIds,
+                fixupPlan.TargetCommitId,
+                rewriteCommits,
+                selectedCommits,
+                blockers,
+                "fixup");
+        }
         if (snapshot.HistoryIsTruncated)
         {
             warnings.Add("The initial history window is truncated outside or below this path; local apply still re-checks the current tip and work tree before mutation.");
@@ -181,7 +190,6 @@ public static class RewritePreviewBuilder
             rewriteCommits,
             blockers,
             warnings);
-
         if (plan is EditCommitPlan editPlan)
         {
             preview = preview with
@@ -230,6 +238,7 @@ public static class RewritePreviewBuilder
         {
             EditCommitPlan edit => (edit.CommitId, [edit.CommitId]),
             SquashRangePlan squash => (squash.TargetCommitId, squash.CommitIds),
+            FixupRangePlan fixup => (fixup.TargetCommitId, fixup.CommitIds),
             _ => throw new ArgumentOutOfRangeException(nameof(plan), plan, "Unknown history plan.")
         };
 
@@ -269,9 +278,26 @@ public static class RewritePreviewBuilder
         IReadOnlyList<CommitSnapshot> selectedCommits,
         ICollection<string> blockers)
     {
-        if (plan.CommitIds.Count == 0)
+        ValidateFoldRange(
+            plan.CommitIds,
+            plan.TargetCommitId,
+            rewriteCommits,
+            selectedCommits,
+            blockers,
+            "squash");
+    }
+
+    private static void ValidateFoldRange(
+        IReadOnlyList<string> selectedIds,
+        string targetId,
+        IReadOnlyList<CommitSnapshot> rewriteCommits,
+        IReadOnlyList<CommitSnapshot> selectedCommits,
+        ICollection<string> blockers,
+        string operation)
+    {
+        if (selectedIds.Count == 0)
         {
-            blockers.Add("The squash range is empty.");
+            blockers.Add($"The {operation} range is empty.");
             return;
         }
 
@@ -285,20 +311,20 @@ public static class RewritePreviewBuilder
             .ToArray();
         var expectedSelectedIds = rewriteIds
             .Skip(1)
-            .Take(plan.CommitIds.Count)
+            .Take(selectedIds.Count)
             .ToHashSet(StringComparer.Ordinal);
-        var actualSelectedIds = plan.CommitIds.ToHashSet(StringComparer.Ordinal);
+        var actualSelectedIds = selectedIds.ToHashSet(StringComparer.Ordinal);
 
-        if (selectedCommits.Count != plan.CommitIds.Count ||
+        if (selectedCommits.Count != selectedIds.Count ||
             expectedSelectedIds.Count != actualSelectedIds.Count ||
             !expectedSelectedIds.SetEquals(actualSelectedIds))
         {
-            blockers.Add("The selected commits are not the contiguous first-parent range immediately above the squash target.");
+            blockers.Add($"The selected commits are not the contiguous first-parent range immediately above the {operation} target.");
         }
 
-        if (rewriteCommits[0].Id != plan.TargetCommitId)
+        if (rewriteCommits[0].Id != targetId)
         {
-            blockers.Add("The squash target is not the older commit immediately below the selected range.");
+            blockers.Add($"The {operation} target is not the older commit immediately below the selected range.");
         }
     }
 

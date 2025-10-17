@@ -8,6 +8,8 @@ using System.Runtime.CompilerServices;
 
 namespace GitEdit;
 
+public sealed record KeyboardShortcutEntry(string Gesture, string Action);
+
 public partial class MainWindow : Window
 {
     private readonly GitRepository _repository = new();
@@ -15,9 +17,22 @@ public partial class MainWindow : Window
     private readonly RecentRepositoryStore _recentRepositoryStore = new();
     private readonly RepositoryOperationGate _repositoryOperations = new();
     private readonly string? _initialPath;
+    private static readonly IReadOnlyList<KeyboardShortcutEntry> KeyboardShortcuts =
+    [
+        new("Ctrl+O", "Open a local repository folder"),
+        new("Ctrl+P", "Open the recent-folder palette"),
+        new("Ctrl+R", "Rescan the current repository"),
+        new("Ctrl+Shift+P", "Open keyboard controls"),
+        new("F2 / Enter", "Edit the single selected commit inline"),
+        new("Escape", "Cancel edit, close preview/palette, or clear selection"),
+        new("Up / Down", "Move the commit selection"),
+        new("Shift + Up / Down", "Extend a contiguous selection range"),
+        new("Home / End", "Jump to the oldest or newest visible commit")
+    ];
     private RepositorySnapshot? _snapshot;
     private IReadOnlyList<CommitSnapshot> _commits = Array.Empty<CommitSnapshot>();
     private IReadOnlyList<CommitRowState> _rows = Array.Empty<CommitRowState>();
+    private IReadOnlyList<string> _recentRepositoryPaths = Array.Empty<string>();
     private CommitSnapshot? _contextCommit;
     private CommitRowState? _inlineEditState;
     private HistoryPlan? _pendingPlan;
@@ -50,9 +65,10 @@ public partial class MainWindow : Window
         }
 
         var recentRepositories = await _recentRepositoryStore.LoadAsync();
-        if (recentRepositories.Count > 0)
+        SetRecentRepositoryPaths(recentRepositories);
+        if (_recentRepositoryPaths.Count > 0)
         {
-            await OpenRepositoryAsync(recentRepositories[0]);
+            await OpenRepositoryAsync(_recentRepositoryPaths[0]);
         }
         else
         {
@@ -74,6 +90,194 @@ public partial class MainWindow : Window
         }
 
         await OpenRepositoryAsync(_snapshot.RootPath);
+    }
+
+    private async void RecentRepository_OnClick(object? sender, RoutedEventArgs e)
+    {
+        await LoadRecentRepositoriesAsync();
+        RecentSearchBox.Text = string.Empty;
+        UpdateRecentRepositoryFilter();
+        KeyboardPalettePanel.IsVisible = false;
+        RecentPalettePanel.IsVisible = true;
+        RecentSearchBox.Focus();
+    }
+
+    private void KeyboardShortcuts_OnClick(object? sender, RoutedEventArgs e)
+    {
+        KeyboardSearchBox.Text = string.Empty;
+        UpdateKeyboardShortcutFilter();
+        RecentPalettePanel.IsVisible = false;
+        KeyboardPalettePanel.IsVisible = true;
+        KeyboardSearchBox.Focus();
+    }
+
+    private void CloseRecentPalette_OnClick(object? sender, RoutedEventArgs e)
+    {
+        RecentPalettePanel.IsVisible = false;
+    }
+
+    private void CloseKeyboardPalette_OnClick(object? sender, RoutedEventArgs e)
+    {
+        KeyboardPalettePanel.IsVisible = false;
+    }
+
+    private void UpdateKeyboardShortcutFilter()
+    {
+        if (KeyboardSearchBox is null || KeyboardShortcutList is null)
+        {
+            return;
+        }
+
+        var query = KeyboardSearchBox.Text?.Trim();
+        var filtered = string.IsNullOrWhiteSpace(query)
+            ? KeyboardShortcuts
+            : KeyboardShortcuts
+                .Where(shortcut =>
+                    shortcut.Gesture.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    shortcut.Action.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+        KeyboardShortcutList.ItemsSource = filtered;
+        KeyboardShortcutList.SelectedIndex = -1;
+        KeyboardShortcutEmptyText.IsVisible = filtered.Count == 0;
+    }
+
+    private void KeyboardSearch_OnTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        UpdateKeyboardShortcutFilter();
+    }
+
+    private void KeyboardSearch_OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            KeyboardPalettePanel.IsVisible = false;
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Down && KeyboardShortcutList.ItemCount > 0)
+        {
+            KeyboardShortcutList.Focus();
+            KeyboardShortcutList.SelectedIndex = KeyboardShortcutList.SelectedIndex < 0
+                ? 0
+                : KeyboardShortcutList.SelectedIndex;
+            e.Handled = true;
+        }
+    }
+
+    private void KeyboardShortcutList_OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            KeyboardPalettePanel.IsVisible = false;
+            e.Handled = true;
+        }
+    }
+
+    private async Task LoadRecentRepositoriesAsync()
+    {
+        var recentRepositories = await _recentRepositoryStore.LoadAsync();
+        SetRecentRepositoryPaths(recentRepositories);
+    }
+
+    private void SetRecentRepositoryPaths(IEnumerable<string> paths)
+    {
+        _recentRepositoryPaths = paths
+            .Select(Path.GetFullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(RecentRepositoryStore.MaxEntries)
+            .ToArray();
+        UpdateRecentRepositoryFilter();
+    }
+
+    private void RememberRecentRepository(string path)
+    {
+        var normalizedPath = Path.GetFullPath(path);
+        SetRecentRepositoryPaths(
+            new[] { normalizedPath }
+                .Concat(_recentRepositoryPaths.Where(existing =>
+                    !string.Equals(existing, normalizedPath, StringComparison.OrdinalIgnoreCase))));
+    }
+
+    private void UpdateRecentRepositoryFilter()
+    {
+        if (RecentSearchBox is null || RecentRepositoryList is null)
+        {
+            return;
+        }
+
+        var query = RecentSearchBox.Text?.Trim();
+        var filtered = string.IsNullOrWhiteSpace(query)
+            ? _recentRepositoryPaths
+            : _recentRepositoryPaths
+                .Where(path => path.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+        RecentRepositoryList.ItemsSource = filtered;
+        RecentRepositoryList.SelectedIndex = -1;
+        RecentEmptyText.IsVisible = filtered.Count == 0;
+    }
+
+    private void RecentSearch_OnTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        UpdateRecentRepositoryFilter();
+    }
+
+    private async void RecentSearch_OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            RecentPalettePanel.IsVisible = false;
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Down && RecentRepositoryList.ItemCount > 0)
+        {
+            RecentRepositoryList.Focus();
+            RecentRepositoryList.SelectedIndex = RecentRepositoryList.SelectedIndex < 0
+                ? 0
+                : RecentRepositoryList.SelectedIndex;
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Enter)
+        {
+            await OpenSelectedRecentRepositoryAsync();
+            e.Handled = true;
+        }
+    }
+
+    private async void RecentRepositoryList_OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            RecentPalettePanel.IsVisible = false;
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Enter)
+        {
+            await OpenSelectedRecentRepositoryAsync();
+            e.Handled = true;
+        }
+    }
+
+    private async void RecentRepositoryList_OnDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        await OpenSelectedRecentRepositoryAsync();
+    }
+
+    private async Task OpenSelectedRecentRepositoryAsync()
+    {
+        if (RecentRepositoryList.SelectedItem is not string path)
+        {
+            return;
+        }
+
+        RecentPalettePanel.IsVisible = false;
+        await OpenRepositoryAsync(path);
     }
 
     private async Task OpenRepositoryAsync(string? requestedPath)
@@ -167,6 +371,7 @@ public partial class MainWindow : Window
                 return;
             }
 
+            RememberRecentRepository(result.Snapshot.RootPath);
             ShowSnapshot(result.Snapshot);
         }
         catch (OperationCanceledException)
@@ -195,6 +400,8 @@ public partial class MainWindow : Window
 
     private void SetRepositoryButtonsEnabled(bool enabled)
     {
+        KeyboardShortcutsButton.IsEnabled = enabled;
+        RecentRepositoryButton.IsEnabled = enabled;
         OpenRepositoryButton.IsEnabled = enabled;
         RefreshRepositoryButton.IsEnabled = enabled && _snapshot is not null;
     }
@@ -268,7 +475,17 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.Escape)
         {
-            if (_inlineEditState is { } rowState)
+            if (KeyboardPalettePanel.IsVisible)
+            {
+                KeyboardPalettePanel.IsVisible = false;
+                SetActivity("Keyboard controls palette closed.");
+            }
+            else if (RecentPalettePanel.IsVisible)
+            {
+                RecentPalettePanel.IsVisible = false;
+                SetActivity("Recent repository palette closed.");
+            }
+            else if (_inlineEditState is { } rowState)
             {
                 rowState.CancelEdit();
                 _inlineEditState = null;
@@ -298,6 +515,7 @@ public partial class MainWindow : Window
         }
 
         var control = (e.KeyModifiers & KeyModifiers.Control) != 0;
+        var shift = (e.KeyModifiers & KeyModifiers.Shift) != 0;
         if (control && e.Key == Key.O)
         {
             e.Handled = true;
@@ -317,6 +535,20 @@ public partial class MainWindow : Window
                 await OpenRepositoryAsync(_snapshot.RootPath);
             }
 
+            return;
+        }
+
+        if (control && shift && e.Key == Key.P)
+        {
+            e.Handled = true;
+            KeyboardShortcuts_OnClick(null, new RoutedEventArgs());
+            return;
+        }
+
+        if (control && e.Key == Key.P)
+        {
+            e.Handled = true;
+            RecentRepository_OnClick(null, new RoutedEventArgs());
             return;
         }
 
@@ -492,13 +724,14 @@ public partial class MainWindow : Window
         }
 
         var selection = GetSelection();
-        var squashItem = contextMenu.Items
-            .OfType<MenuItem>()
-            .FirstOrDefault(item => string.Equals(item.Tag as string, "squash", StringComparison.Ordinal));
-
-        if (squashItem is not null)
+        foreach (var item in contextMenu.Items.OfType<MenuItem>())
         {
-            squashItem.IsEnabled = selection.CanSquash;
+            item.IsEnabled = (item.Tag as string) switch
+            {
+                "squash" => selection.CanSquash,
+                "fixup" => selection.CanFixup,
+                _ => true
+            };
         }
 
     }
@@ -524,6 +757,18 @@ public partial class MainWindow : Window
                 }
 
                 BeginSquashEdit(selection.CommitBelow, selection.Commits);
+                break;
+            case "fixup":
+                var fixupSelection = GetSelection();
+                if (!fixupSelection.CanFixup || fixupSelection.CommitBelow is null)
+                {
+                    SetActivity($"Cannot draft fixup: {fixupSelection.UnavailableReason}");
+                    break;
+                }
+
+                RoutePlan(new FixupRangePlan(
+                    fixupSelection.CommitIds,
+                    fixupSelection.CommitBelow.Id));
                 break;
         }
     }
@@ -870,14 +1115,20 @@ public partial class MainWindow : Window
         PreviewStatusText.Text = preview.DisplayStatus;
         PreviewTargetText.Text = $"{preview.TargetShortId} ({preview.TargetCommitId})";
         PreviewBaseText.Text = preview.BaseShortId;
-        PreviewRangeText.Text = plan is SquashRangePlan squashPlan
-            ? $"{preview.TargetShortId} + {squashPlan.CommitIds.Count} selected commit{(squashPlan.CommitIds.Count == 1 ? string.Empty : "s")} → one commit · {preview.HeadShortId}"
-            : preview.DisplayRange;
+        PreviewRangeText.Text = plan switch
+        {
+            SquashRangePlan squashPlan => $"{preview.TargetShortId} + {squashPlan.CommitIds.Count} selected commit{(squashPlan.CommitIds.Count == 1 ? string.Empty : "s")} → one commit · {preview.HeadShortId}",
+            FixupRangePlan fixupPlan => $"{preview.TargetShortId} + {fixupPlan.CommitIds.Count} selected commit{(fixupPlan.CommitIds.Count == 1 ? string.Empty : "s")} → target message retained · {preview.HeadShortId}",
+            _ => preview.DisplayRange
+        };
         PreviewImpactText.Text = preview.RewriteCommits.Count == 0
             ? "No affected commits resolved"
-            : plan is SquashRangePlan squashPreview
-                ? $"{preview.RewriteCommits.Count} path commit IDs will be regenerated; {squashPreview.CommitIds.Count} selected commits fold into the target"
-                : $"{preview.RewriteCommits.Count} commit IDs will be regenerated";
+            : plan switch
+            {
+                SquashRangePlan squashPreview => $"{preview.RewriteCommits.Count} path commit IDs will be regenerated; {squashPreview.CommitIds.Count} selected commits fold into the target",
+                FixupRangePlan fixupPreview => $"{preview.RewriteCommits.Count} path commit IDs will be regenerated; {fixupPreview.CommitIds.Count} selected commits fold into the target without changing its message",
+                _ => $"{preview.RewriteCommits.Count} commit IDs will be regenerated"
+            };
         PreviewCommitsList.ItemsSource = preview.RewriteCommits;
 
         PreviewBlockersBorder.IsVisible = preview.Blockers.Count > 0;
@@ -899,7 +1150,11 @@ public partial class MainWindow : Window
         }
         else
         {
-            PreviewPayloadSummaryText.Text = "Range structure only; no single-commit payload delta is available.";
+            PreviewPayloadSummaryText.Text = plan switch
+            {
+                FixupRangePlan => "Fixup payload · target message and metadata are retained; selected changes fold into its tree.",
+                _ => "Range structure only; no single-commit payload delta is available."
+            };
             PreviewCurrentMessageText.Text = string.Empty;
             PreviewDraftMessageText.Text = string.Empty;
             PreviewCurrentMetadataText.Text = string.Empty;
@@ -959,6 +1214,7 @@ public partial class MainWindow : Window
             selectedItems.Add(rowState);
         }
     }
+
 }
 
 public sealed class CommitRowState : INotifyPropertyChanged

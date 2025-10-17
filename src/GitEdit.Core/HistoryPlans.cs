@@ -21,6 +21,8 @@ public sealed record CommitSelection(
         IsContiguous &&
         CommitBelow is not null;
 
+    public bool CanFixup => CanSquash;
+
     public IReadOnlyList<string> CommitIds =>
         Commits.Select(commit => commit.Id).ToArray();
 
@@ -227,6 +229,16 @@ public sealed record SquashRangePlan(
 
     public override string DisplaySummary =>
         $"Draft plan · squash {CommitIds.Count} selected commit{(CommitIds.Count == 1 ? string.Empty : "s")} into {Shorten(TargetCommitId)} · final subject: {Subject} · {Metadata.DisplaySummary}.";
+}
+
+public sealed record FixupRangePlan(
+    IReadOnlyList<string> CommitIds,
+    string TargetCommitId) : HistoryPlan
+{
+    public override string Operation => "Fixup selected range";
+
+    public override string DisplaySummary =>
+        $"Draft plan · fixup {CommitIds.Count} selected commit{(CommitIds.Count == 1 ? string.Empty : "s")} into {Shorten(TargetCommitId)} · keep the target message and metadata.";
 }
 
 public static class CommitMessageComposer

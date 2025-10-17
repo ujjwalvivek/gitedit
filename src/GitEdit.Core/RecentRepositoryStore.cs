@@ -9,7 +9,7 @@ namespace GitEdit.Core;
 /// </summary>
 public sealed class RecentRepositoryStore
 {
-    private const int MaximumEntries = 8;
+    public const int MaxEntries = 8;
     private readonly string _filePath;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -64,7 +64,7 @@ public sealed class RecentRepositoryStore
             entries.Insert(0, fullPath);
 
             var trimmed = entries
-                .Take(MaximumEntries)
+                .Take(MaxEntries)
                 .ToArray();
             var json = JsonSerializer.Serialize(trimmed, new JsonSerializerOptions
             {
@@ -119,7 +119,7 @@ public sealed class RecentRepositoryStore
             .Select(Path.GetFullPath)
             .Where(Directory.Exists)
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(MaximumEntries)
+            .Take(MaxEntries)
             .ToArray();
     }
 
