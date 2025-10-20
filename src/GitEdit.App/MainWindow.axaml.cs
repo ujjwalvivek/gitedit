@@ -14,6 +14,7 @@ public partial class MainWindow : Window
 {
     private readonly GitRepository _repository = new();
     private readonly GitRewriteExecutor _rewriteExecutor = new();
+    private readonly GitRemotePublisher _remotePublisher = new();
     private readonly RecentRepositoryStore _recentRepositoryStore = new();
     private readonly RepositoryOperationGate _repositoryOperations = new();
     private readonly string? _initialPath;
@@ -90,6 +91,59 @@ public partial class MainWindow : Window
         }
 
         await OpenRepositoryAsync(_snapshot.RootPath);
+    }
+
+    private async void ForcePush_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (_snapshot is not { } snapshot)
+        {
+            SetActivity("Open a local Git repository before force-pushing.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(snapshot.UpstreamName))
+        {
+            SetActivity("The current branch has no configured upstream.");
+            return;
+        }
+
+        var operation = _repositoryOperations.Begin();
+        SetRepositoryButtonsEnabled(false);
+        SetActivity($"Force-pushing {snapshot.BranchName} with lease to {snapshot.UpstreamName}...");
+
+        try
+        {
+            var result = await _remotePublisher.PushWithLeaseAsync(
+                snapshot,
+                operation.CancellationToken);
+            if (!_repositoryOperations.IsCurrent(operation))
+            {
+                return;
+            }
+
+            SetActivity(result.Summary);
+        }
+        catch (OperationCanceledException)
+        {
+            if (_repositoryOperations.IsCurrent(operation))
+            {
+                SetActivity("Force push cancelled.");
+            }
+        }
+        catch (Exception exception)
+        {
+            if (_repositoryOperations.IsCurrent(operation))
+            {
+                SetActivity($"Force push failed: {exception.Message}");
+            }
+        }
+        finally
+        {
+            if (_repositoryOperations.IsCurrent(operation))
+            {
+                SetRepositoryButtonsEnabled(true);
+            }
+        }
     }
 
     private async void RecentRepository_OnClick(object? sender, RoutedEventArgs e)
@@ -404,6 +458,9 @@ public partial class MainWindow : Window
         RecentRepositoryButton.IsEnabled = enabled;
         OpenRepositoryButton.IsEnabled = enabled;
         RefreshRepositoryButton.IsEnabled = enabled && _snapshot is not null;
+        ForcePushButton.IsEnabled = enabled &&
+            _snapshot is { HeadState: "Branch" } snapshot &&
+            !string.IsNullOrWhiteSpace(snapshot.UpstreamName);
     }
 
     private void ShowSnapshot(RepositorySnapshot snapshot)

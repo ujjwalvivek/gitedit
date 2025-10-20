@@ -4,6 +4,7 @@ public sealed record RepositorySnapshot(
     string RootPath,
     string RepositoryKind,
     string BranchName,
+    string UpstreamName,
     string HeadState,
     string HeadCommitId,
     string HeadCommit,
@@ -108,6 +109,14 @@ public sealed class GitRepository
             rootPath,
             ["symbolic-ref", "--quiet", "--short", "HEAD"],
             cancellationToken);
+
+        var upstream = await _runner.RunAsync(
+            rootPath,
+            ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"],
+            cancellationToken);
+        var upstreamName = upstream.Succeeded
+            ? upstream.StandardOutput.Trim()
+            : string.Empty;
 
         var isDirty = false;
         var changedEntries = 0;
@@ -229,6 +238,7 @@ public sealed class GitRepository
             rootPath,
             repositoryKind,
             displayBranch,
+            upstreamName,
             headState,
             headId,
             headCommit,

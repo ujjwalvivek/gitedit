@@ -9,9 +9,10 @@ internal static class PhaseAbcChecks
         await CheckRecentRepositoryStoreAsync();
         CheckRepositoryOperationGate();
         await CheckMergeAndAnnotatedTagFixtureAsync();
+        await CheckForcePushFixtureAsync();
         await CheckLinearSquashFixtureAsync();
         await CheckFixupFixtureAsync();
-        Console.WriteLine("Phase A/B/C/E plus squash and fixup checks passed.");
+        Console.WriteLine("Phase A/B/C/E plus squash, fixup, and force-push checks passed.");
     }
 
     private static async Task CheckRecentRepositoryStoreAsync()
@@ -166,6 +167,47 @@ internal static class PhaseAbcChecks
             Assert(refreshed.Snapshot!.Commits.Count == snapshot.Commits.Count - selection.CommitIds.Count, "squash should remove the selected commit nodes from history");
             Assert(refreshed.Snapshot.Commits.Any(commit => commit.Subject == "squashed target"), "squash result should use the edited inline message");
             Assert(!refreshed.Snapshot.Commits.Any(commit => commit.Subject == "first change" || commit.Subject == "second change"), "selected source messages should no longer be separate commits");
+        }
+        finally
+        {
+            DeleteTemporaryDirectory(root);
+        }
+    }
+
+    private static async Task CheckForcePushFixtureAsync()
+    {
+        var root = CreateTemporaryDirectory("force-push");
+        var work = Path.Combine(root, "work");
+        var remote = Path.Combine(root, "remote.git");
+        Directory.CreateDirectory(work);
+
+        try
+        {
+            var runner = new GitCommandRunner();
+            await RunGitAsync(runner, root, ["init", "--bare", remote]);
+            await RunGitAsync(runner, work, ["init"]);
+            await RunGitAsync(runner, work, ["config", "user.name", "GitEdit Fixture"]);
+            await RunGitAsync(runner, work, ["config", "user.email", "fixture@gitedit.local"]);
+            await WriteAndCommitAsync(runner, work, "base.txt", "base\n", "base");
+            await RunGitAsync(runner, work, ["branch", "-M", "main"]);
+            await RunGitAsync(runner, work, ["remote", "add", "origin", remote]);
+            await RunGitAsync(runner, work, ["push", "-u", "origin", "main"]);
+            await RunGitAsync(runner, work, ["commit", "--amend", "-m", "rewritten base"]);
+
+            var repository = new GitRepository(runner);
+            var opened = await repository.OpenAsync(work);
+            Assert(opened.Succeeded && opened.Snapshot is not null, opened.Error ?? "force-push fixture did not open");
+            Assert(opened.Snapshot!.UpstreamName == "origin/main", "force-push fixture should resolve origin/main locally");
+
+            var pushed = await new GitRemotePublisher(runner)
+                .PushWithLeaseAsync(opened.Snapshot);
+            Assert(pushed.Succeeded, pushed.Summary);
+
+            var localHead = await RunGitAsync(runner, work, ["rev-parse", "HEAD"]);
+            var remoteHead = await RunGitAsync(runner, remote, ["rev-parse", "refs/heads/main"]);
+            Assert(
+                localHead.StandardOutput.Trim() == remoteHead.StandardOutput.Trim(),
+                "force-push should update only the configured upstream branch");
         }
         finally
         {
