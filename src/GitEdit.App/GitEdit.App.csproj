@@ -13,5 +13,8 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.1.0" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.0" />
   </ItemGroup>
-</Project>
 
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\gitedit-icon.svg" />
+  </ItemGroup>
+</Project>

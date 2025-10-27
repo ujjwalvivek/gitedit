@@ -275,6 +275,22 @@
     <Border Grid.Row="0" Background="#151515" BorderBrush="#2A2A2A" BorderThickness="0,0,0,1" PointerPressed="TitleBar_OnPointerPressed">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center" Margin="7,0,0,0">
+          <Border Width="18" Height="18" Background="#0E0E0E" VerticalAlignment="Center">
+            <Viewbox Stretch="Uniform" Margin="2.5">
+              <Canvas Width="64" Height="64">
+                <Rectangle Canvas.Left="3" Canvas.Top="3" Width="58" Height="58" Fill="Transparent" Stroke="#DF4B6D" StrokeThickness="2" />
+                <Path Data="M28 15H19C14 15 11 18 11 23V41C11 46 14 49 19 49H28V34H20" Fill="Transparent" Stroke="#DF4B6D" StrokeThickness="4.5" />
+                <Path Data="M53 15H39V49H53M39 32H50" Fill="Transparent" Stroke="#DF4B6D" StrokeThickness="4.5" />
+                <Ellipse Canvas.Left="24.5" Canvas.Top="11.5" Width="7" Height="7" Fill="#F7E8EC" Stroke="#0E0E0E" StrokeThickness="1" />
+                <Ellipse Canvas.Left="7.5" Canvas.Top="19.5" Width="7" Height="7" Fill="#DF4B6D" Stroke="#0E0E0E" StrokeThickness="1" />
+                <Ellipse Canvas.Left="16.5" Canvas.Top="30.5" Width="7" Height="7" Fill="#DF4B6D" Stroke="#0E0E0E" StrokeThickness="1" />
+                <Ellipse Canvas.Left="24.5" Canvas.Top="45.5" Width="7" Height="7" Fill="#F7E8EC" Stroke="#0E0E0E" StrokeThickness="1" />
+                <Ellipse Canvas.Left="49.5" Canvas.Top="11.5" Width="7" Height="7" Fill="#F7E8EC" Stroke="#0E0E0E" StrokeThickness="1" />
+                <Ellipse Canvas.Left="46.5" Canvas.Top="28.5" Width="7" Height="7" Fill="#DF4B6D" Stroke="#0E0E0E" StrokeThickness="1" />
+                <Ellipse Canvas.Left="49.5" Canvas.Top="45.5" Width="7" Height="7" Fill="#F7E8EC" Stroke="#0E0E0E" StrokeThickness="1" />
+              </Canvas>
+            </Viewbox>
+          </Border>
           <TextBlock Text="GitEdit" FontSize="12" Foreground="#E6E6E6" FontWeight="SemiBold" />
           <TextBlock Text="LOCAL HISTORY" FontSize="9" Foreground="#777777" VerticalAlignment="Center" />
         </StackPanel>
@@ -584,9 +600,6 @@
                 </StackPanel>
               </Border>
 
-              <Border Padding="10" BorderBrush="#353535" BorderThickness="0,0,0,1">
-                <TextBlock Text="Drafts and previews do not mutate Git. Supported local edits and linear squash verify a clean worktree, create a recovery ref, and refresh after guarded apply. Merge, abort, and origin remain constrained." TextWrapping="Wrap" Foreground="#707070" />
-              </Border>
             </StackPanel>
           </ScrollViewer>
         </Grid>
