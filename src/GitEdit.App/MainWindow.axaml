@@ -5,6 +5,7 @@
     xmlns:app="using:GitEdit"
     x:Class="GitEdit.MainWindow"
     Title="GitEdit"
+    Icon="avares://GitEdit.App/Assets/gitedit-icon.ico"
     Width="1024"
     Height="576"
     MinWidth="1024"

@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ApplicationIcon>Assets\gitedit-icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,5 +17,6 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\gitedit-icon.svg" />
+    <AvaloniaResource Include="Assets\gitedit-icon.ico" />
   </ItemGroup>
 </Project>
