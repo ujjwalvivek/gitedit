@@ -1,0 +1,163 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to create, for example v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+
+jobs:
+  validate:
+    name: Validate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.100
+
+      - name: Restore
+        run: dotnet restore GitEdit.sln --configfile NuGet.Config
+
+      - name: Build Release
+        run: dotnet build GitEdit.sln --configuration Release --no-restore
+
+      - name: Run core checks
+        run: dotnet run --project tests/GitEdit.Core.Checks/GitEdit.Core.Checks.csproj --configuration Release --no-build --no-restore
+
+  publish:
+    name: Publish ${{ matrix.rid }}
+    needs: validate
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            archive_format: zip
+          - os: ubuntu-latest
+            rid: linux-x64
+            archive_format: tar.gz
+          - os: macos-13
+            rid: osx-x64
+            archive_format: tar.gz
+          - os: macos-14
+            rid: osx-arm64
+            archive_format: tar.gz
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.100
+
+      - name: Restore runtime assets
+        shell: pwsh
+        env:
+          RID: ${{ matrix.rid }}
+        run: dotnet restore GitEdit.sln --configfile NuGet.Config --runtime "$env:RID"
+
+      - name: Publish self-contained app
+        shell: pwsh
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $publishDir = Join-Path $env:GITHUB_WORKSPACE 'publish'
+          dotnet publish src/GitEdit.App/GitEdit.App.csproj `
+            --configuration Release `
+            --runtime $env:RID `
+            --self-contained true `
+            --no-restore `
+            --output $publishDir
+
+      - name: Package artifact
+        shell: pwsh
+        env:
+          RID: ${{ matrix.rid }}
+          ARCHIVE_FORMAT: ${{ matrix.archive_format }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $publishDir = Join-Path $env:GITHUB_WORKSPACE 'publish'
+          $artifactDir = Join-Path $env:GITHUB_WORKSPACE 'artifacts'
+          New-Item -ItemType Directory -Force -Path $artifactDir | Out-Null
+
+          $name = "GitEdit-$env:RELEASE_TAG-$env:RID"
+          if ($env:ARCHIVE_FORMAT -eq 'zip') {
+            $archive = Join-Path $artifactDir "$name.zip"
+            Compress-Archive -Path (Join-Path $publishDir '*') -DestinationPath $archive
+          } else {
+            $archive = Join-Path $artifactDir "$name.tar.gz"
+            & tar -czf $archive -C $publishDir .
+          }
+
+          if (-not (Test-Path $archive)) {
+            throw "Expected release artifact was not created: $archive"
+          }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GitEdit-${{ env.RELEASE_TAG }}-${{ matrix.rid }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  release:
+    name: Create GitHub release
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download packaged artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: GitEdit-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate checksums
+        working-directory: release-assets
+        run: sha256sum GitEdit-* > SHA256SUMS.txt
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_BODY: |
+            GitEdit is a personal, local-first desktop workbench for editing Git history through the installed Git CLI.
+
+            This release contains self-contained builds for:
+
+            - Windows x64
+            - Linux x64
+            - macOS Intel
+            - macOS Apple Silicon
+
+            Local commit editing, linear squash, fixup, previews, recovery refs, recent repositories, and keyboard controls are included. Force-push is available only as an explicit `--force-with-lease` action for a configured upstream.
+
+            SHA-256 checksums are included in `SHA256SUMS.txt`.
+        run: |
+          gh release create "$RELEASE_TAG" release-assets/* \
+            --title "GitEdit $RELEASE_TAG" \
+            --notes "$RELEASE_BODY"
