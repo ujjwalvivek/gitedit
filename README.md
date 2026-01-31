@@ -1,6 +1,6 @@
 # GitEdit
 
-![Screenshot](image.png)
+![Screenshot](screenshot.png)
 
 GitEdit is a personal, native and local-first desktop workbench for editing Git history without memorising command variations, written in vanilla C#.
 
