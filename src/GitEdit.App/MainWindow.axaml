@@ -563,49 +563,49 @@
                 <StackPanel Spacing="7">
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Spacing="1">
-                      <TextBlock Text="Rewrite preview" Foreground="#E2E2E2" />
-                      <TextBlock Text="CURRENT → DRAFT" FontSize="10" Foreground="#777777" />
+                      <TextBlock Text="Rewrite preview" FontSize="12" FontWeight="SemiBold" Foreground="#E2E2E2" />
+                      <TextBlock Text="CURRENT → DRAFT" FontSize="9" Foreground="#777777" />
                     </StackPanel>
                     <Button x:Name="PreviewBackButton" Grid.Column="1" Classes="chrome-button" Content="Back" Padding="7,2" Click="ClosePreview_OnClick" />
                   </Grid>
-                  <TextBlock x:Name="PreviewStatusText" TextWrapping="Wrap" Foreground="#DF4B6D" />
-                  <TextBlock x:Name="PreviewPayloadSummaryText" TextWrapping="Wrap" Foreground="#D2B26A" />
-                  <TextBlock x:Name="PreviewCurrentMessageText" TextWrapping="Wrap" Foreground="#C78383" />
-                  <TextBlock x:Name="PreviewDraftMessageText" TextWrapping="Wrap" Foreground="#A8C5B0" />
-                  <TextBlock x:Name="PreviewCurrentMetadataText" TextWrapping="Wrap" Foreground="#C78383" />
-                  <TextBlock x:Name="PreviewDraftMetadataText" TextWrapping="Wrap" Foreground="#A8C5B0" />
+                  <TextBlock x:Name="PreviewStatusText" FontSize="11" LineHeight="14" TextWrapping="Wrap" Foreground="#DF4B6D" />
+                  <TextBlock x:Name="PreviewPayloadSummaryText" FontSize="11" LineHeight="14" TextWrapping="Wrap" Foreground="#D2B26A" />
+                  <TextBlock x:Name="PreviewCurrentMessageText" FontSize="11" LineHeight="14" TextWrapping="Wrap" Foreground="#C78383" />
+                  <TextBlock x:Name="PreviewDraftMessageText" FontSize="11" LineHeight="14" TextWrapping="Wrap" Foreground="#A8C5B0" />
+                  <TextBlock x:Name="PreviewCurrentMetadataText" FontSize="11" LineHeight="14" TextWrapping="Wrap" Foreground="#C78383" />
+                  <TextBlock x:Name="PreviewDraftMetadataText" FontSize="11" LineHeight="14" TextWrapping="Wrap" Foreground="#A8C5B0" />
                   <Border BorderBrush="#353535" BorderThickness="0,1,0,0" Padding="0,7,0,0">
                     <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="3">
-                      <TextBlock Grid.Row="0" Text="Target" Foreground="#707070" />
-                      <TextBlock x:Name="PreviewTargetText" Grid.Row="0" Grid.Column="1" TextWrapping="Wrap" Foreground="#D2D2D2" />
-                      <TextBlock Grid.Row="1" Text="Base" Foreground="#707070" />
-                      <TextBlock x:Name="PreviewBaseText" Grid.Row="1" Grid.Column="1" Foreground="#BDBDBD" />
-                      <TextBlock Grid.Row="2" Text="Range" Foreground="#707070" />
-                      <TextBlock x:Name="PreviewRangeText" Grid.Row="2" Grid.Column="1" TextWrapping="Wrap" Foreground="#BDBDBD" />
-                      <TextBlock Grid.Row="3" Text="Impact" Foreground="#707070" />
-                      <TextBlock x:Name="PreviewImpactText" Grid.Row="3" Grid.Column="1" TextWrapping="Wrap" Foreground="#BDBDBD" />
+                      <TextBlock Grid.Row="0" Text="Target" FontSize="10" Foreground="#707070" />
+                      <TextBlock x:Name="PreviewTargetText" Grid.Row="0" Grid.Column="1" FontSize="10" LineHeight="13" TextWrapping="Wrap" Foreground="#D2D2D2" />
+                      <TextBlock Grid.Row="1" Text="Base" FontSize="10" Foreground="#707070" />
+                      <TextBlock x:Name="PreviewBaseText" Grid.Row="1" Grid.Column="1" FontSize="10" Foreground="#BDBDBD" />
+                      <TextBlock Grid.Row="2" Text="Range" FontSize="10" Foreground="#707070" />
+                      <TextBlock x:Name="PreviewRangeText" Grid.Row="2" Grid.Column="1" FontSize="10" LineHeight="13" TextWrapping="Wrap" Foreground="#BDBDBD" />
+                      <TextBlock Grid.Row="3" Text="Impact" FontSize="10" Foreground="#707070" />
+                      <TextBlock x:Name="PreviewImpactText" Grid.Row="3" Grid.Column="1" FontSize="10" LineHeight="13" TextWrapping="Wrap" Foreground="#BDBDBD" />
                     </Grid>
                   </Border>
                   <Border x:Name="PreviewBlockersBorder" IsVisible="False" BorderBrush="#914F4F" BorderThickness="1" Padding="6">
-                    <TextBlock x:Name="PreviewBlockersText" TextWrapping="Wrap" Foreground="#E0A0A0" />
+                    <TextBlock x:Name="PreviewBlockersText" FontSize="10" LineHeight="13" TextWrapping="Wrap" Foreground="#E0A0A0" />
                   </Border>
                   <Border x:Name="PreviewWarningsBorder" IsVisible="False" BorderBrush="#8B7440" BorderThickness="1" Padding="6">
-                    <TextBlock x:Name="PreviewWarningsText" TextWrapping="Wrap" Foreground="#D6B96D" />
+                    <TextBlock x:Name="PreviewWarningsText" FontSize="10" LineHeight="13" TextWrapping="Wrap" Foreground="#D6B96D" />
                   </Border>
-                  <TextBlock Text="Affected commits" Foreground="#BDBDBD" />
+                  <TextBlock Text="Affected commits" FontSize="10" Foreground="#BDBDBD" />
                   <ItemsControl x:Name="PreviewCommitsList">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="core:CommitSnapshot">
                         <Border BorderBrush="#303030" BorderThickness="0,0,0,1" Padding="4,5">
                           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                            <TextBlock Text="{Binding ShortId}" Foreground="#DF4B6D" FontFamily="Consolas" FontSize="11" />
-                            <TextBlock Grid.Column="1" Text="{Binding DisplaySubject}" TextTrimming="CharacterEllipsis" Foreground="#CFCFCF" FontSize="12" />
+                            <TextBlock Text="{Binding ShortId}" Foreground="#DF4B6D" FontFamily="Consolas" FontSize="10" />
+                            <TextBlock Grid.Column="1" Text="{Binding DisplaySubject}" TextTrimming="CharacterEllipsis" Foreground="#CFCFCF" FontSize="11" />
                           </Grid>
                         </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                  <TextBlock x:Name="PreviewFooterText" TextWrapping="Wrap" Foreground="#858585" />
+                  <TextBlock x:Name="PreviewFooterText" FontSize="10" LineHeight="13" TextWrapping="Wrap" Foreground="#858585" />
                   <Grid ColumnDefinitions="*,Auto,Auto">
                     <Button x:Name="PreviewApplyButton" Grid.Column="1" Classes="accent-button" Content="Apply locally..." Padding="9,3" Margin="0,0,5,0" IsEnabled="False" Click="PreviewApply_OnClick" />
                     <Button x:Name="PreviewCloseButton" Grid.Column="2" Classes="chrome-button" Content="Back" Padding="7,2" Click="ClosePreview_OnClick" />
