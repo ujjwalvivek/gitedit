@@ -15,6 +15,10 @@
     ExtendClientAreaToDecorationsHint="True"
     ExtendClientAreaTitleBarHeightHint="26"
     KeyDown="MainWindow_OnKeyDown">
+  <Window.Resources>
+    <x:Double x:Key="ScrollBarSize">2</x:Double>
+    <x:Double x:Key="ScrollBarButtonArrowIconFontSize">0</x:Double>
+  </Window.Resources>
   <Window.Styles>
     <Style Selector="Button">
       <Setter Property="Template">
@@ -125,6 +129,11 @@
     </Style>
     <Style Selector="Button.window-control:pointerover PathIcon">
       <Setter Property="Foreground" Value="#DF4B6D" />
+    </Style>
+    <Style Selector="ScrollBar:vertical">
+      <Setter Property="Width" Value="2" />
+      <Setter Property="MinWidth" Value="2" />
+      <Setter Property="MaxWidth" Value="2" />
     </Style>
     <Style Selector="PathIcon.toolbar-icon">
       <Setter Property="Foreground" Value="#C5C5C5" />
@@ -401,7 +410,9 @@
                 SelectionChanged="CommitList_OnSelectionChanged"
                 Background="Transparent"
                 BorderThickness="0"
-                ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                ScrollViewer.AllowAutoHide="False">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="app:CommitRowState">
                   <Border BorderBrush="#2B2B2B" BorderThickness="0,0,0,1" PointerPressed="CommitRow_OnPointerPressed">
@@ -473,6 +484,7 @@
             </ListBox>
             <TextBlock x:Name="NoHistoryText" Text="Open a local Git repository to load its history." HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#777777" IsVisible="True" />
           </Grid>
+
         </Grid>
       </Border>
 
