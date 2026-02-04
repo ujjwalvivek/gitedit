@@ -55,10 +55,10 @@ jobs:
           - os: ubuntu-latest
             rid: linux-x64
             archive_format: tar.gz
-          - os: macos-13
+          - os: macos-15-intel
             rid: osx-x64
             archive_format: tar.gz
-          - os: macos-14
+          - os: macos-15
             rid: osx-arm64
             archive_format: tar.gz
 
@@ -71,25 +71,15 @@ jobs:
         with:
           dotnet-version: 10.0.100
 
-      - name: Restore runtime assets
-        shell: pwsh
-        env:
-          RID: ${{ matrix.rid }}
-        run: dotnet restore GitEdit.sln --configfile NuGet.Config --runtime "$env:RID"
-
-      - name: Publish self-contained app
+      - name: Build single-file app
         shell: pwsh
         env:
           RID: ${{ matrix.rid }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $publishDir = Join-Path $env:GITHUB_WORKSPACE 'publish'
-          dotnet publish src/GitEdit.App/GitEdit.App.csproj `
-            --configuration Release `
-            --runtime $env:RID `
-            --self-contained true `
-            --no-restore `
-            --output $publishDir
+          & (Join-Path $env:GITHUB_WORKSPACE 'build.ps1') `
+            -Runtime $env:RID `
+            -OutputRoot (Join-Path $env:GITHUB_WORKSPACE 'build')
 
       - name: Package artifact
         shell: pwsh
@@ -98,17 +88,23 @@ jobs:
           ARCHIVE_FORMAT: ${{ matrix.archive_format }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $publishDir = Join-Path $env:GITHUB_WORKSPACE 'publish'
+          $buildDir = Join-Path $env:GITHUB_WORKSPACE 'build'
           $artifactDir = Join-Path $env:GITHUB_WORKSPACE 'artifacts'
           New-Item -ItemType Directory -Force -Path $artifactDir | Out-Null
 
           $name = "GitEdit-$env:RELEASE_TAG-$env:RID"
+          $binaryName = if ($env:RID -like 'win-*') { 'GitEdit.exe' } else { 'GitEdit' }
+          $binary = Join-Path $buildDir $binaryName
+          if (-not (Test-Path -LiteralPath $binary)) {
+            throw "Expected single-file binary was not created: $binary"
+          }
+
           if ($env:ARCHIVE_FORMAT -eq 'zip') {
             $archive = Join-Path $artifactDir "$name.zip"
-            Compress-Archive -Path (Join-Path $publishDir '*') -DestinationPath $archive
+            Compress-Archive -LiteralPath $binary -DestinationPath $archive
           } else {
             $archive = Join-Path $artifactDir "$name.tar.gz"
-            & tar -czf $archive -C $publishDir .
+            & tar -czf $archive -C $buildDir $binaryName
           }
 
           if (-not (Test-Path $archive)) {
@@ -156,8 +152,11 @@ jobs:
 
             Local commit editing, linear squash, fixup, previews, recovery refs, recent repositories, and keyboard controls are included. Force-push is available only as an explicit `--force-with-lease` action for a configured upstream.
 
+            Each platform archive contains one self-contained GitEdit executable.
+
             SHA-256 checksums are included in `SHA256SUMS.txt`.
         run: |
           gh release create "$RELEASE_TAG" release-assets/* \
+            --repo "$GITHUB_REPOSITORY" \
             --title "GitEdit $RELEASE_TAG" \
             --notes "$RELEASE_BODY"
